@@ -1,6 +1,6 @@
 # RZ Pro Examen — Estado al 2026-11-30
 
-**Trabajo en curso v3.5:** cada nuevo envío genera otro intento para el mismo grupo/etapa.
+**Release v3.5:** cada nuevo envío genera otro intento para el mismo grupo/etapa.
 - El botón «Compartir enlace» crea un token nuevo; el token anterior de ese grupo+etapa queda anulado.
 - El candado del dispositivo y la prevención de duplicados se limitan al token del enlace; el mismo nombre puede volver a participar con el enlace nuevo. Los resultados anteriores se conservan.
 - Nueva migración `sql_enlaces_nuevos_intentos.sql`: tabla de enlaces activos, RPC para crear/validar enlaces y nueva firma de guardado.
@@ -11,7 +11,8 @@
 - APK construida como `versionCode 6` / `versionName 3.5`; bundle verificado. No hubo dispositivo Android conectado para prueba manual.
 - SHA-256 del APK: `83e75d997c04e2d9126c63eb33e72076b5b9dd69be2050520feb2eb6693254c3`.
 - Oscar acepta dejar autenticación/controles de seguridad en espera hasta cerrar la funcionalidad; revisar ese riesgo antes de considerar la app al 100%.
-- Autorización de publicación v3.5 recibida; falta commit/push y Release.
+- Commit `b007151` pusheado a `master`; Release [v3.5](https://github.com/orioszz201/examen-irca/releases/tag/v3.5) publicado con `RZProExamen-v3.5-debug.apk`.
+- GitHub Pages reporta `building`; pendiente confirmar que el enlace web actualizado ya haya terminado de desplegarse.
 
 **Release v3.4 (2026-11-30):** selector del grupo/etapa en el panel de compartir.
 - En 📤 Compartir ahora se eligen grupo y etapa en dos desplegables y hay un solo botón «Compartir enlace».
