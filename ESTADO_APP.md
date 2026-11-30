@@ -8,11 +8,12 @@
 - Oscar confirmó que ejecutó la migración en Supabase.
 - QA web contra Supabase real: código de grupo cargado, grupo/etapa fijados, selectores ocultos y examen Etapa 1 inicia con sus 15 preguntas; no se guardó ningún resultado. La RPC rechaza código inválido con HTTP 400 antes de insertar. Panel local genera dos links por grupo con Copiar/Compartir.
 - APK v3.3 construida con `versionCode 4` y `versionName 3.3`; contiene el HTML actualizado. No hay dispositivo Android conectado para probar la interfaz en APK.
-- Autorización de Oscar recibida para usar el token de GitHub guardado y publicar v3.3.
-- **Pendiente:** commit/push a `master` y Release `v3.3` con `RZProExamen-v3.3-debug.apk`.
-- No publicar ni crear Release hasta recibir permiso explícito para usar el token guardado.
+- Autorización de Oscar recibida; commit `dda58aa` pusheado a `master`; Release [v3.3](https://github.com/orioszz201/examen-irca/releases/tag/v3.3) publicado con `RZProExamen-v3.3-debug.apk`.
+- SHA-256 del APK: `5a27aa27f2c2745476b61a8b827d21dd164078f709af96ac14d70e4bbc9cd8b5`.
+- GitHub Pages terminó el despliegue de `dda58aa`; QA del link público también abrió Etapa 1 con 15 preguntas, sin guardar resultado ni errores JavaScript.
+- En la página web aparecen 404 de `capacitor.js` y `capacitor-share.js`, archivos solo necesarios dentro del APK; no afectaron el flujo web. No hubo dispositivo Android conectado para probar el APK.
 
-**Siguiente paso:** pedir autorización explícita para usar el token guardado; luego construir y publicar v3.3. Después retomar los pendientes de ⏱️ Horas y PDF del APK.
+**Siguiente paso:** retomar los pendientes de ⏱️ Horas y PDF del APK.
 
 ## Novedad v3.2 (2026-11-18)
 Control de horas reorganizado:
