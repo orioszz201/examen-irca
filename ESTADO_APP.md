@@ -1,5 +1,18 @@
 # RZ Pro Examen — Estado al 2026-11-30
 
+**Trabajo en curso v3.5:** cada nuevo envío genera otro intento para el mismo grupo/etapa.
+- El botón «Compartir enlace» crea un token nuevo; el token anterior de ese grupo+etapa queda anulado.
+- El candado del dispositivo y la prevención de duplicados se limitan al token del enlace; el mismo nombre puede volver a participar con el enlace nuevo. Los resultados anteriores se conservan.
+- Nueva migración `sql_enlaces_nuevos_intentos.sql`: tabla de enlaces activos, RPC para crear/validar enlaces y nueva firma de guardado.
+- QA local con RPCs simuladas: cada envío genera token nuevo, el enlace viejo se bloquea, el nuevo abre la misma etapa, permite un intento por token y no hay desborde en móvil.
+- Oscar confirmó que ejecutó la migración en Supabase.
+- QA Supabase sin mutaciones: creador rechaza código de grupo inválido (HTTP 400), validador devuelve vacío para token inválido, y guardado rechaza token inválido (HTTP 400).
+- QA local con RPCs simuladas: un envío genera token para grupo/etapa seleccionados; enlace nuevo inicia la misma etapa y el anterior queda bloqueado; un botón y sin desborde móvil.
+- APK construida como `versionCode 6` / `versionName 3.5`; bundle verificado. No hubo dispositivo Android conectado para prueba manual.
+- SHA-256 del APK: `83e75d997c04e2d9126c63eb33e72076b5b9dd69be2050520feb2eb6693254c3`.
+- Oscar acepta dejar autenticación/controles de seguridad en espera hasta cerrar la funcionalidad; revisar ese riesgo antes de considerar la app al 100%.
+- Autorización de publicación v3.5 recibida; falta commit/push y Release.
+
 **Release v3.4 (2026-11-30):** selector del grupo/etapa en el panel de compartir.
 - En 📤 Compartir ahora se eligen grupo y etapa en dos desplegables y hay un solo botón «Compartir enlace».
 - El enlace mantiene grupo y etapa fijos; el alumno no ve selectores.

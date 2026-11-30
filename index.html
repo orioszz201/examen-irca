@@ -318,11 +318,35 @@ async function calificarRPC(examen, respuestas) {
   return res.json();
 }
 
-async function guardarRPC(nombre, examen, respuestas, abierta, grupo, codigo) {
+async function crearEnlaceRPC(codigo, examen) {
+  const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/crear_enlace_examen", {
+    method: "POST",
+    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_codigo: codigo, p_examen: examen })
+  });
+  if (!res.ok) throw new Error(await res.text());
+  const data = await res.json();
+  return data && data[0] && data[0].token;
+}
+
+async function validarEnlaceRPC(token, codigo, examen) {
+  const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/validar_enlace_examen", {
+    method: "POST",
+    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_token: token, p_codigo: codigo, p_examen: examen })
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function guardarRPC(nombre, examen, respuestas, abierta, grupo, codigo, token) {
   const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/guardar_resultado", {
     method: "POST",
     headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_nombre: nombre, p_examen: examen, p_respuestas: respuestas, p_abierta: abierta, p_grupo: grupo, p_codigo: codigo })
+    body: JSON.stringify({
+      p_nombre: nombre, p_examen: examen, p_respuestas: respuestas, p_abierta: abierta,
+      p_grupo: grupo, p_codigo: codigo, p_enlace_token: token
+    })
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
@@ -424,6 +448,7 @@ let grupos = [];
 let gruposInfo = [];
 let grupoActual = "";
 let codigoGrupoActual = "";
+let tokenEnlaceActual = "";
 let linkAlumnoValido = false;
 
 // Detectar si corre como app nativa (APK) o como página web (link)
@@ -439,7 +464,7 @@ async function cargarSelectores() {
     sel.appendChild(opt);
   }
   await cargarGrupos();
-  resolverLinkAlumno();
+  await resolverLinkAlumno();
 }
 
 async function cargarGrupos() {
@@ -484,11 +509,12 @@ async function cargarGrupos() {
   }
 }
 
-function resolverLinkAlumno() {
+async function resolverLinkAlumno() {
   if (esApp && location.hash === "#panel") return;
   const params = new URLSearchParams(location.search);
   const codigo = (params.get("g") || "").trim().toUpperCase();
   const etapa = (params.get("e") || "").trim();
+  const token = (params.get("l") || "").trim();
   const error = document.getElementById("error-link");
   const boton = document.getElementById("btn-iniciar");
 
@@ -502,26 +528,33 @@ function resolverLinkAlumno() {
     boton.disabled = true;
   };
 
-  if (!codigo || !EXAMENES[etapa]) {
-    bloquear("Este enlace no identifica un grupo y examen válidos. Pedile a tu instructor el enlace correspondiente.");
+  if (!codigo || !EXAMENES[etapa] || !token) {
+    bloquear("Este enlace no está completo. Pedile a tu instructor un enlace vigente para tu grupo y etapa.");
     return;
   }
-  const grupo = gruposInfo.find(g => String(g.codigo || "").toUpperCase() === codigo);
-  if (!grupo) {
-    bloquear(gruposInfo.length
-      ? "El código del grupo no es válido. Revisá que abriste el enlace que te compartió tu instructor."
-      : "No se pudo validar el enlace porque no hay conexión. Revisá internet y volvé a abrirlo.");
+
+  let grupoNombre;
+  try {
+    const data = await validarEnlaceRPC(token, codigo, etapa);
+    grupoNombre = data && data[0] && data[0].nombre_grupo;
+  } catch (e) {
+    bloquear("No se pudo validar el enlace. Revisá internet y volvé a abrirlo.");
+    return;
+  }
+  if (!grupoNombre) {
+    bloquear("Este enlace ya fue reemplazado o no es válido. Pedile a tu instructor el enlace más reciente.");
     return;
   }
 
   linkAlumnoValido = true;
-  grupoActual = grupo.nombre;
-  codigoGrupoActual = grupo.codigo;
+  grupoActual = grupoNombre;
+  codigoGrupoActual = codigo;
+  tokenEnlaceActual = token;
   examKeyActual = etapa;
-  document.getElementById("sel-grupo").value = grupo.nombre;
+  document.getElementById("sel-grupo").value = grupoNombre;
   document.getElementById("sel-examen").value = etapa;
   document.getElementById("campos-seleccion").classList.add("hidden");
-  document.getElementById("grupo-fijo").textContent = "Grupo: " + grupo.nombre + " · " + EXAMENES[etapa].titulo;
+  document.getElementById("grupo-fijo").textContent = "Grupo: " + grupoNombre + " · " + EXAMENES[etapa].titulo;
   document.getElementById("grupo-fijo").classList.remove("hidden");
   document.getElementById("titulo-inicio").textContent = "Ingresá tu nombre para empezar";
   error.classList.add("hidden");
@@ -559,15 +592,16 @@ async function iniciarExamen() {
   const nombre = document.getElementById("inp-nombre").value.trim();
   if (!nombre) { alert("Escribí tu nombre para empezar."); return; }
 
-  // Candado por dispositivo: este celular/navegador ya contestó esta etapa y grupo
-  if (localStorage.getItem("rz_done_" + key + "_" + grupo)) {
-    alert("Este dispositivo ya contestó esta etapa y grupo. No se puede repetir.");
+  // Candado por dispositivo y token: cada enlace nuevo permite otro intento
+  if (localStorage.getItem("rz_done_link_" + tokenEnlaceActual)) {
+    alert("Este dispositivo ya usó este enlace. Pedile a tu instructor uno nuevo si necesitás otro intento.");
     return;
   }
 
   // Evitar que la misma persona conteste dos veces la misma etapa y grupo
   try {
-    const q = "nombre=eq." + encodeURIComponent(nombre) + "&examen=eq." + key + "&grupo=eq." + encodeURIComponent(grupo);
+    const q = "nombre=eq." + encodeURIComponent(nombre) + "&examen=eq." + key +
+      "&grupo=eq." + encodeURIComponent(grupo) + "&enlace_token=eq." + encodeURIComponent(tokenEnlaceActual);
     const res = await fetch(SUPABASE_URL + "/rest/v1/resultados?select=id&" + q, {
       headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
     });
@@ -690,8 +724,8 @@ async function calificar() {
 
 async function guardarNota() {
   try {
-    await guardarRPC(nombreActual, examKeyActual, ultimasRespuestas, ultimaAbierta, grupoActual, codigoGrupoActual);
-    localStorage.setItem("rz_done_" + examKeyActual + "_" + grupoActual, "1");
+    await guardarRPC(nombreActual, examKeyActual, ultimasRespuestas, ultimaAbierta, grupoActual, codigoGrupoActual, tokenEnlaceActual);
+    localStorage.setItem("rz_done_link_" + tokenEnlaceActual, "1");
     alert("✅ Tu nota quedó guardada. ¡Gracias!");
     volverInicio();
   } catch (err) {
@@ -997,10 +1031,11 @@ function reporteHoras() {
   window.onafterprint = () => { document.title = tituloPrevio; window.onafterprint = null; };
 }
 
-function crearUrlGrupo(codigo, examen) {
+function crearUrlGrupo(codigo, examen, token) {
   const url = new URL("https://orioszz201.github.io/examen-irca/");
   url.searchParams.set("g", codigo);
   url.searchParams.set("e", examen);
+  url.searchParams.set("l", token);
   return url.toString();
 }
 
@@ -1042,7 +1077,7 @@ function actualizarEnlaceSeleccionado() {
   }
 
   boton.disabled = false;
-  vista.textContent = crearUrlGrupo(grupo.codigo, etapa);
+  vista.textContent = "Al compartir, se generará un enlace nuevo y se anulará el anterior para este grupo y etapa.";
 }
 
 async function compartirLinkSeleccionado() {
@@ -1053,11 +1088,28 @@ async function compartirLinkSeleccionado() {
     alert("Seleccioná un grupo y una etapa para compartir el enlace.");
     return;
   }
-  await compartirUrl(
-    crearUrlGrupo(grupo.codigo, etapa),
-    "RZ Pro Examen · " + grupo.nombre,
-    grupo.nombre + " — " + EXAMENES[etapa].titulo
-  );
+  const boton = document.getElementById("btn-compartir-enlace");
+  const vista = document.getElementById("vista-enlace-compartir");
+  boton.disabled = true;
+  boton.textContent = "Generando enlace…";
+  try {
+    const token = await crearEnlaceRPC(grupo.codigo, etapa);
+    if (!token) throw new Error("Supabase no devolvió el nuevo enlace.");
+    const url = crearUrlGrupo(grupo.codigo, etapa, token);
+    vista.textContent = url;
+    await compartirUrl(
+      url,
+      "RZ Pro Examen · " + grupo.nombre,
+      grupo.nombre + " — " + EXAMENES[etapa].titulo
+    );
+  } catch (err) {
+    vista.textContent = "No se pudo generar el enlace: " + err.message;
+  } finally {
+    boton.textContent = "📤 Compartir enlace";
+    const codigoActual = document.getElementById("sel-grupo-compartir").value;
+    const etapaActual = document.getElementById("sel-etapa-compartir").value;
+    boton.disabled = !gruposInfo.some(g => g.codigo === codigoActual) || !EXAMENES[etapaActual];
+  }
 }
 
 async function compartirUrl(url, title, text) {
