@@ -94,9 +94,22 @@
   .detalle p { margin-bottom: 10px; font-size: .85rem; }
   .detalle em { color: #667; }
   .linkbox { background: var(--light); border-radius: 8px; padding: 10px 12px; font-size: .9rem; word-break: break-all; margin: 10px 0; }
+  .grupo-links-group { padding: 12px 0; border-bottom: 1px solid #e6edf1; }
+  .grupo-links-group:last-child { border-bottom: 0; }
+  .grupo-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+  .grupo-link-info { min-width: 0; }
+  .grupo-link-info strong { display: block; color: var(--primary); }
+  .grupo-link-info small { display: block; color: #56707e; overflow-wrap: anywhere; font-size: .78rem; }
+  .grupo-link-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .grupo-link-actions .btn { padding: 7px 10px; }
+  .error-link { color: var(--bad); background: #fff4f2; border: 1px solid #f1c4bf; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .grupo-fijo { background: var(--light); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
   #enc-reporte, #firma-reporte { display: none; }
   #tabla-horas table { min-width: 460px; }
   @media (max-width: 520px) {
+    .grupo-link { align-items: flex-start; flex-direction: column; }
+    .grupo-link-actions { width: 100%; }
+    .grupo-link-actions .btn { flex: 1; }
     #tabla-horas table { min-width: 0; font-size: .82rem; }
     #tabla-horas th, #tabla-horas td { padding: 7px 5px; }
     #tabla-horas th:nth-child(2), #tabla-horas td:nth-child(2) { display: none; }
@@ -140,7 +153,9 @@
 
   <!-- INICIO -->
   <div id="vista-inicio" class="card">
-    <h2>Elegí el examen, tu grupo y tu nombre</h2>
+    <h2 id="titulo-inicio">Abrí el enlace de tu grupo</h2>
+    <div id="error-link" class="error-link hidden" role="alert"></div>
+    <div id="campos-seleccion">
     <div class="field">
       <label>Examen</label>
       <select id="sel-examen"></select>
@@ -149,11 +164,13 @@
       <label>Grupo</label>
       <select id="sel-grupo"></select>
     </div>
+    </div>
+    <div id="grupo-fijo" class="grupo-fijo hidden"></div>
     <div class="field">
       <label>Nombre y apellidos</label>
       <input type="text" id="inp-nombre" placeholder="Escribí tu nombre completo">
     </div>
-    <button class="btn block" onclick="iniciarExamen()">Empezar examen</button>
+    <button id="btn-iniciar" class="btn block" onclick="iniciarExamen()" disabled>Empezar examen</button>
     <div class="btnrow solo-app" style="display:none">
       <button class="btn ghost" onclick="mostrarPanel()">← Volver al panel</button>
     </div>
@@ -225,9 +242,8 @@
         </section>
         <section id="sec-compartir" class="card hidden">
           <h2>📤 Compartir con los alumnos</h2>
-          <p class="muted">Un mismo link para todos: cada alumno elige su grupo y escribe su nombre.</p>
-          <div class="linkbox">https://orioszz201.github.io/examen-irca/</div>
-          <button class="btn block" onclick="compartirLink()">📤 Compartir link</button>
+          <p class="muted">Cada enlace ya fija el grupo y el examen. Compartí solo el que corresponde a tus alumnos.</p>
+          <div id="links-grupos"><p class="muted">Cargando grupos…</p></div>
         </section>
         <section id="sec-examenes" class="card hidden">
           <h2>📝 Exámenes</h2>
@@ -298,11 +314,11 @@ async function calificarRPC(examen, respuestas) {
   return res.json();
 }
 
-async function guardarRPC(nombre, examen, respuestas, abierta, grupo) {
+async function guardarRPC(nombre, examen, respuestas, abierta, grupo, codigo) {
   const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/guardar_resultado", {
     method: "POST",
     headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_nombre: nombre, p_examen: examen, p_respuestas: respuestas, p_abierta: abierta, p_grupo: grupo })
+    body: JSON.stringify({ p_nombre: nombre, p_examen: examen, p_respuestas: respuestas, p_abierta: abierta, p_grupo: grupo, p_codigo: codigo })
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
@@ -401,12 +417,15 @@ let ultimasRespuestas = [];
 let ultimaAbierta = null;
 let intentos = 0;
 let grupos = [];
+let gruposInfo = [];
 let grupoActual = "";
+let codigoGrupoActual = "";
+let linkAlumnoValido = false;
 
 // Detectar si corre como app nativa (APK) o como página web (link)
 const esApp = window.location.hostname === "localhost" || window.location.protocol === "capacitor:";
 
-function cargarSelectores() {
+async function cargarSelectores() {
   const sel = document.getElementById("sel-examen");
   sel.innerHTML = "";
   for (const key in EXAMENES) {
@@ -415,17 +434,19 @@ function cargarSelectores() {
     opt.textContent = EXAMENES[key].titulo;
     sel.appendChild(opt);
   }
-  cargarGrupos();
+  await cargarGrupos();
+  resolverLinkAlumno();
 }
 
 async function cargarGrupos() {
   try {
-    const res = await fetch(SUPABASE_URL + "/rest/v1/grupos?select=nombre&order=nombre", {
+    const res = await fetch(SUPABASE_URL + "/rest/v1/grupos?select=nombre,codigo&order=nombre", {
       headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
     });
     if (!res.ok) throw new Error();
     const data = await res.json();
     grupos = data.map(g => g.nombre);
+    gruposInfo = data;
 
     const selGrupo = document.getElementById("sel-grupo");
     const actual = selGrupo.value;
@@ -450,10 +471,57 @@ async function cargarGrupos() {
     if (actualFiltro) selFiltro.value = actualFiltro;
     localStorage.setItem("rz_grupos_cache", JSON.stringify(grupos));
     pintarGruposHoras();
+    renderLinksGrupos();
   } catch (e) {
     try { grupos = JSON.parse(localStorage.getItem("rz_grupos_cache") || "[]"); } catch (e2) { grupos = []; }
+    gruposInfo = [];
     pintarGruposHoras();
+    renderLinksGrupos();
   }
+}
+
+function resolverLinkAlumno() {
+  if (esApp && location.hash === "#panel") return;
+  const params = new URLSearchParams(location.search);
+  const codigo = (params.get("g") || "").trim().toUpperCase();
+  const etapa = (params.get("e") || "").trim();
+  const error = document.getElementById("error-link");
+  const boton = document.getElementById("btn-iniciar");
+
+  const bloquear = mensaje => {
+    linkAlumnoValido = false;
+    document.getElementById("campos-seleccion").classList.add("hidden");
+    document.getElementById("grupo-fijo").classList.add("hidden");
+    document.getElementById("titulo-inicio").textContent = "Necesitás el enlace de tu grupo";
+    error.textContent = mensaje;
+    error.classList.remove("hidden");
+    boton.disabled = true;
+  };
+
+  if (!codigo || !EXAMENES[etapa]) {
+    bloquear("Este enlace no identifica un grupo y examen válidos. Pedile a tu instructor el enlace correspondiente.");
+    return;
+  }
+  const grupo = gruposInfo.find(g => String(g.codigo || "").toUpperCase() === codigo);
+  if (!grupo) {
+    bloquear(gruposInfo.length
+      ? "El código del grupo no es válido. Revisá que abriste el enlace que te compartió tu instructor."
+      : "No se pudo validar el enlace porque no hay conexión. Revisá internet y volvé a abrirlo.");
+    return;
+  }
+
+  linkAlumnoValido = true;
+  grupoActual = grupo.nombre;
+  codigoGrupoActual = grupo.codigo;
+  examKeyActual = etapa;
+  document.getElementById("sel-grupo").value = grupo.nombre;
+  document.getElementById("sel-examen").value = etapa;
+  document.getElementById("campos-seleccion").classList.add("hidden");
+  document.getElementById("grupo-fijo").textContent = "Grupo: " + grupo.nombre + " · " + EXAMENES[etapa].titulo;
+  document.getElementById("grupo-fijo").classList.remove("hidden");
+  document.getElementById("titulo-inicio").textContent = "Ingresá tu nombre para empezar";
+  error.classList.add("hidden");
+  boton.disabled = false;
 }
 
 // Llena el desplegable de grupos del control de horas (con los grupos de la sección Grupos)
@@ -478,10 +546,13 @@ function mostrar(id) {
 }
 
 async function iniciarExamen() {
-  const key = document.getElementById("sel-examen").value;
-  const grupo = document.getElementById("sel-grupo").value;
+  if (!linkAlumnoValido) {
+    alert("Abrí el enlace específico que te compartió tu instructor.");
+    return;
+  }
+  const key = examKeyActual;
+  const grupo = grupoActual;
   const nombre = document.getElementById("inp-nombre").value.trim();
-  if (!grupo) { alert("Elegí tu grupo para empezar."); return; }
   if (!nombre) { alert("Escribí tu nombre para empezar."); return; }
 
   // Candado por dispositivo: este celular/navegador ya contestó esta etapa y grupo
@@ -615,7 +686,7 @@ async function calificar() {
 
 async function guardarNota() {
   try {
-    await guardarRPC(nombreActual, examKeyActual, ultimasRespuestas, ultimaAbierta, grupoActual);
+    await guardarRPC(nombreActual, examKeyActual, ultimasRespuestas, ultimaAbierta, grupoActual, codigoGrupoActual);
     localStorage.setItem("rz_done_" + examKeyActual + "_" + grupoActual, "1");
     alert("✅ Tu nota quedó guardada. ¡Gracias!");
     volverInicio();
@@ -922,14 +993,82 @@ function reporteHoras() {
   window.onafterprint = () => { document.title = tituloPrevio; window.onafterprint = null; };
 }
 
-async function compartirLink() {
-  const url = "https://orioszz201.github.io/examen-irca/";
-  const datos = {
-    title: "RZ Pro Examen",
-    text: "RZ Pro Examen — contestá y te sale la nota al instante",
-    url: url
-  };
+function crearUrlGrupo(codigo, examen) {
+  const url = new URL("https://orioszz201.github.io/examen-irca/");
+  url.searchParams.set("g", codigo);
+  url.searchParams.set("e", examen);
+  return url.toString();
+}
 
+function renderLinksGrupos() {
+  const cont = document.getElementById("links-grupos");
+  if (!cont) return;
+  cont.replaceChildren();
+  if (!gruposInfo.length) {
+    const aviso = document.createElement("p");
+    aviso.className = "muted";
+    aviso.textContent = grupos.length
+      ? "No se pudieron cargar los códigos de grupo. Revisá la conexión y actualizá."
+      : "No hay grupos cargados. Agregá los grupos en la sección 👥 Grupos.";
+    cont.appendChild(aviso);
+    return;
+  }
+
+  gruposInfo.forEach(grupo => {
+    const bloque = document.createElement("div");
+    bloque.className = "grupo-links-group";
+    const encabezado = document.createElement("div");
+    const nombre = document.createElement("strong");
+    nombre.textContent = grupo.nombre;
+    const codigo = document.createElement("small");
+    codigo.className = "muted";
+    codigo.textContent = "Código: " + grupo.codigo;
+    encabezado.append(nombre, codigo);
+    bloque.appendChild(encabezado);
+    [
+      { key: "etapa1", label: "📘 Refrigeración" },
+      { key: "etapa2", label: "❄️ Aire Acondicionado" }
+    ].forEach(examen => {
+      const url = crearUrlGrupo(grupo.codigo, examen.key);
+      const fila = document.createElement("div");
+      fila.className = "grupo-link";
+      const info = document.createElement("div");
+      info.className = "grupo-link-info";
+      const titulo = document.createElement("strong");
+      titulo.textContent = examen.label;
+      const link = document.createElement("small");
+      link.textContent = url;
+      info.append(titulo, link);
+      const acciones = document.createElement("div");
+      acciones.className = "grupo-link-actions";
+      const copiar = document.createElement("button");
+      copiar.type = "button";
+      copiar.className = "btn ghost";
+      copiar.textContent = "Copiar";
+      copiar.addEventListener("click", () => copiarUrl(url));
+      const compartir = document.createElement("button");
+      compartir.type = "button";
+      compartir.className = "btn";
+      compartir.textContent = "Compartir";
+      compartir.addEventListener("click", () =>
+        compartirUrl(url, "RZ Pro Examen · " + grupo.nombre, grupo.nombre + " — " + examen.label));
+      acciones.append(copiar, compartir);
+      fila.append(info, acciones);
+      bloque.appendChild(fila);
+    });
+    cont.appendChild(bloque);
+  });
+}
+
+async function copiarUrl(url) {
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(url); alert("Link copiado al portapapeles."); return; } catch (e) {}
+  }
+  prompt("Copiá este link:", url);
+}
+
+async function compartirUrl(url, title, text) {
+  const datos = { title, text: text + "\n" + url, url };
   // 1) Plugin nativo de Capacitor (APK): abre la hoja de compartir de Android (WhatsApp, etc.)
   const sharePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
   if (sharePlugin) {
@@ -962,7 +1101,7 @@ async function vaciarResultados() {
   }
 }
 
-cargarSelectores();
+const cargaInicial = cargarSelectores();
 
 // La app (panel de admin) abre directo en el panel; el link web abre el examen.
 // Si el link web trae #panel, también abre el panel.

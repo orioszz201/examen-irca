@@ -1,6 +1,18 @@
-# RZ Pro Examen — Estado al 2026-11-18
+# RZ Pro Examen — Estado al 2026-11-30
 
-**Próxima sesión:** retomar los pendientes de ⏱️ Horas (renta configurable, precio por registro, respaldo JSON, editar registros, PDF en el APK) y las mejoras de resultados. Todo lo de v3.2 ya está publicado y probado en vivo.
+**Trabajo en curso v3.3:** links fijos por grupo + etapa.
+- Modificado `index.html`: link `?g=<codigo>&e=<etapa>` fija el grupo y el examen, sin selector; sin parámetros/código válido no inicia examen.
+- Panel 📤 Compartir muestra links separados por grupo y etapa, con Copiar/Compartir.
+- Al guardar, el frontend manda el código y la función SQL valida que corresponda al mismo grupo.
+- Nueva migración `sql_grupos_link.sql`: genera código corto para grupos actuales y nuevos, reemplaza la RPC de guardado y quita la política de inserción directa en resultados.
+- Oscar confirmó que ejecutó la migración en Supabase.
+- QA web contra Supabase real: código de grupo cargado, grupo/etapa fijados, selectores ocultos y examen Etapa 1 inicia con sus 15 preguntas; no se guardó ningún resultado. La RPC rechaza código inválido con HTTP 400 antes de insertar. Panel local genera dos links por grupo con Copiar/Compartir.
+- APK v3.3 construida con `versionCode 4` y `versionName 3.3`; contiene el HTML actualizado. No hay dispositivo Android conectado para probar la interfaz en APK.
+- Autorización de Oscar recibida para usar el token de GitHub guardado y publicar v3.3.
+- **Pendiente:** commit/push a `master` y Release `v3.3` con `RZProExamen-v3.3-debug.apk`.
+- No publicar ni crear Release hasta recibir permiso explícito para usar el token guardado.
+
+**Siguiente paso:** pedir autorización explícita para usar el token guardado; luego construir y publicar v3.3. Después retomar los pendientes de ⏱️ Horas y PDF del APK.
 
 ## Novedad v3.2 (2026-11-18)
 Control de horas reorganizado:
@@ -40,7 +52,7 @@ HTML/CSS/JS vanilla (sin framework) · Supabase (Postgres + RPC) · GitHub Pages
 - Funciones: `calificar(examen, respuestas)` (solo calcula, no guarda) · `guardar_resultado(nombre, examen, respuestas, abierta, grupo)` (recalcula y guarda)
 
 ## Flujo del alumno (link)
-1. Elige **grupo** + escribe **nombre** → "Empezar examen".
+1. El link fija **grupo + etapa** (`?g=<codigo>&e=etapa1|etapa2`); escribe su **nombre** → "Empezar examen".
 2. Contesta → **"Calificar"** → ve la nota (no se guarda todavía).
 3. Satisfecho → **"✅ Guardar nota"**. No → **"🔄 Reintentar"** (máx 3 intentos).
 4. Preguntas y opciones se **barajan** en cada intento.
@@ -50,6 +62,7 @@ HTML/CSS/JS vanilla (sin framework) · Supabase (Postgres + RPC) · GitHub Pages
 
 ## Seguridad
 - Clave de respuestas **solo en el servidor** (no se ve inspeccionando el código).
+- El grupo y etapa quedan fijos en la interfaz; el servidor valida el par código-grupo al guardar. El código del enlace es compartible, no equivale a autenticación de alumno.
 - Bloqueo por **nombre + etapa + grupo** (servidor).
 - **Candado por dispositivo** (localStorage `rz_done_<etapa>_<grupo>`): el mismo celular no repite aunque cambie el nombre.
 - ⚠️ Límite honesto: el candado es de dispositivo, no de identidad. Bypass real = borrar datos del navegador / otro equipo. Blindaje 100% = link único por alumno (contradice "un mismo link para el grupo").
