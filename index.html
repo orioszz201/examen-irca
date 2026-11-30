@@ -94,22 +94,11 @@
   .detalle p { margin-bottom: 10px; font-size: .85rem; }
   .detalle em { color: #667; }
   .linkbox { background: var(--light); border-radius: 8px; padding: 10px 12px; font-size: .9rem; word-break: break-all; margin: 10px 0; }
-  .grupo-links-group { padding: 12px 0; border-bottom: 1px solid #e6edf1; }
-  .grupo-links-group:last-child { border-bottom: 0; }
-  .grupo-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
-  .grupo-link-info { min-width: 0; }
-  .grupo-link-info strong { display: block; color: var(--primary); }
-  .grupo-link-info small { display: block; color: #56707e; overflow-wrap: anywhere; font-size: .78rem; }
-  .grupo-link-actions { display: flex; gap: 6px; flex-shrink: 0; }
-  .grupo-link-actions .btn { padding: 7px 10px; }
   .error-link { color: var(--bad); background: #fff4f2; border: 1px solid #f1c4bf; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
   .grupo-fijo { background: var(--light); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
   #enc-reporte, #firma-reporte { display: none; }
   #tabla-horas table { min-width: 460px; }
   @media (max-width: 520px) {
-    .grupo-link { align-items: flex-start; flex-direction: column; }
-    .grupo-link-actions { width: 100%; }
-    .grupo-link-actions .btn { flex: 1; }
     #tabla-horas table { min-width: 0; font-size: .82rem; }
     #tabla-horas th, #tabla-horas td { padding: 7px 5px; }
     #tabla-horas th:nth-child(2), #tabla-horas td:nth-child(2) { display: none; }
@@ -242,8 +231,23 @@
         </section>
         <section id="sec-compartir" class="card hidden">
           <h2>📤 Compartir con los alumnos</h2>
-          <p class="muted">Cada enlace ya fija el grupo y el examen. Compartí solo el que corresponde a tus alumnos.</p>
-          <div id="links-grupos"><p class="muted">Cargando grupos…</p></div>
+          <p class="muted">Elegí el grupo y la etapa; el enlace llevará esas selecciones fijas.</p>
+          <div class="field">
+            <label for="sel-grupo-compartir">Grupo destino</label>
+            <select id="sel-grupo-compartir" onchange="actualizarEnlaceSeleccionado()">
+              <option value="">Cargando grupos…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sel-etapa-compartir">Etapa del examen</label>
+            <select id="sel-etapa-compartir" onchange="actualizarEnlaceSeleccionado()">
+              <option value="">Elegí una etapa…</option>
+              <option value="etapa1">Etapa 1 · Refrigeración</option>
+              <option value="etapa2">Etapa 2 · Aire Acondicionado</option>
+            </select>
+          </div>
+          <div id="vista-enlace-compartir" class="linkbox">Seleccioná el grupo y la etapa.</div>
+          <button id="btn-compartir-enlace" class="btn block" onclick="compartirLinkSeleccionado()" disabled>📤 Compartir enlace</button>
         </section>
         <section id="sec-examenes" class="card hidden">
           <h2>📝 Exámenes</h2>
@@ -1001,70 +1005,59 @@ function crearUrlGrupo(codigo, examen) {
 }
 
 function renderLinksGrupos() {
-  const cont = document.getElementById("links-grupos");
-  if (!cont) return;
-  cont.replaceChildren();
-  if (!gruposInfo.length) {
-    const aviso = document.createElement("p");
-    aviso.className = "muted";
-    aviso.textContent = grupos.length
-      ? "No se pudieron cargar los códigos de grupo. Revisá la conexión y actualizá."
-      : "No hay grupos cargados. Agregá los grupos en la sección 👥 Grupos.";
-    cont.appendChild(aviso);
+  const sel = document.getElementById("sel-grupo-compartir");
+  if (!sel) return;
+  const previo = sel.value;
+  sel.replaceChildren();
+
+  const inicio = document.createElement("option");
+  inicio.value = "";
+  inicio.textContent = gruposInfo.length
+    ? "Elegí un grupo…"
+    : (grupos.length ? "No se pudieron cargar los códigos" : "No hay grupos cargados");
+  sel.appendChild(inicio);
+
+  gruposInfo.forEach(grupo => {
+    const opcion = document.createElement("option");
+    opcion.value = grupo.codigo;
+    opcion.textContent = grupo.nombre;
+    sel.appendChild(opcion);
+  });
+
+  if (previo && gruposInfo.some(g => g.codigo === previo)) sel.value = previo;
+  actualizarEnlaceSeleccionado();
+}
+
+function actualizarEnlaceSeleccionado() {
+  const codigo = document.getElementById("sel-grupo-compartir").value;
+  const etapa = document.getElementById("sel-etapa-compartir").value;
+  const grupo = gruposInfo.find(g => g.codigo === codigo);
+  const boton = document.getElementById("btn-compartir-enlace");
+  const vista = document.getElementById("vista-enlace-compartir");
+
+  if (!grupo || !EXAMENES[etapa]) {
+    boton.disabled = true;
+    vista.textContent = "Seleccioná el grupo y la etapa.";
     return;
   }
 
-  gruposInfo.forEach(grupo => {
-    const bloque = document.createElement("div");
-    bloque.className = "grupo-links-group";
-    const encabezado = document.createElement("div");
-    const nombre = document.createElement("strong");
-    nombre.textContent = grupo.nombre;
-    const codigo = document.createElement("small");
-    codigo.className = "muted";
-    codigo.textContent = "Código: " + grupo.codigo;
-    encabezado.append(nombre, codigo);
-    bloque.appendChild(encabezado);
-    [
-      { key: "etapa1", label: "📘 Refrigeración" },
-      { key: "etapa2", label: "❄️ Aire Acondicionado" }
-    ].forEach(examen => {
-      const url = crearUrlGrupo(grupo.codigo, examen.key);
-      const fila = document.createElement("div");
-      fila.className = "grupo-link";
-      const info = document.createElement("div");
-      info.className = "grupo-link-info";
-      const titulo = document.createElement("strong");
-      titulo.textContent = examen.label;
-      const link = document.createElement("small");
-      link.textContent = url;
-      info.append(titulo, link);
-      const acciones = document.createElement("div");
-      acciones.className = "grupo-link-actions";
-      const copiar = document.createElement("button");
-      copiar.type = "button";
-      copiar.className = "btn ghost";
-      copiar.textContent = "Copiar";
-      copiar.addEventListener("click", () => copiarUrl(url));
-      const compartir = document.createElement("button");
-      compartir.type = "button";
-      compartir.className = "btn";
-      compartir.textContent = "Compartir";
-      compartir.addEventListener("click", () =>
-        compartirUrl(url, "RZ Pro Examen · " + grupo.nombre, grupo.nombre + " — " + examen.label));
-      acciones.append(copiar, compartir);
-      fila.append(info, acciones);
-      bloque.appendChild(fila);
-    });
-    cont.appendChild(bloque);
-  });
+  boton.disabled = false;
+  vista.textContent = crearUrlGrupo(grupo.codigo, etapa);
 }
 
-async function copiarUrl(url) {
-  if (navigator.clipboard) {
-    try { await navigator.clipboard.writeText(url); alert("Link copiado al portapapeles."); return; } catch (e) {}
+async function compartirLinkSeleccionado() {
+  const codigo = document.getElementById("sel-grupo-compartir").value;
+  const etapa = document.getElementById("sel-etapa-compartir").value;
+  const grupo = gruposInfo.find(g => g.codigo === codigo);
+  if (!grupo || !EXAMENES[etapa]) {
+    alert("Seleccioná un grupo y una etapa para compartir el enlace.");
+    return;
   }
-  prompt("Copiá este link:", url);
+  await compartirUrl(
+    crearUrlGrupo(grupo.codigo, etapa),
+    "RZ Pro Examen · " + grupo.nombre,
+    grupo.nombre + " — " + EXAMENES[etapa].titulo
+  );
 }
 
 async function compartirUrl(url, title, text) {

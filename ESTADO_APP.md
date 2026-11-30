@@ -1,19 +1,25 @@
 # RZ Pro Examen — Estado al 2026-11-30
 
-**Trabajo en curso v3.3:** links fijos por grupo + etapa.
+**Trabajo en curso v3.4:** selector del grupo/etapa en el panel de compartir.
+- En 📤 Compartir ahora se eligen grupo y etapa en dos desplegables y hay un solo botón «Compartir enlace».
+- El enlace mantiene grupo y etapa fijos; el alumno no ve selectores.
+- QA local: un solo botón, selector de grupo y etapa, enlace generado con ambas opciones y sin desborde horizontal a 360 px.
+- Android configurado localmente como `versionCode 5` / `versionName 3.4`; falta construir APK y obtener permiso explícito para publicar con el token guardado.
+
+## Release v3.3 (2026-11-30)
+- Links fijos por grupo + etapa; selector eliminado en la vista del alumno.
+- Migración `sql_grupos_link.sql` aplicada por Oscar. QA web real: inicio de Etapa 1 con 15 preguntas; el RPC rechaza código inválido con HTTP 400; no se guardó resultado de prueba.
+- APK v3.3 publicada: [Release](https://github.com/orioszz201/examen-irca/releases/tag/v3.3), archivo `RZProExamen-v3.3-debug.apk`, `versionCode 4`, `versionName 3.3`.
+- Commit de código `dda58aa`; actualización del estado publicada en `b968952`.
+- SHA-256 del APK: `5a27aa27f2c2745476b61a8b827d21dd164078f709af96ac14d70e4bbc9cd8b5`.
+- GitHub Pages desplegó el nuevo flujo. En web hay 404 de los puentes Capacitor, que no afectan la experiencia web. No hubo dispositivo Android para probar el APK.
+
+### Implementación base v3.3
 - Modificado `index.html`: link `?g=<codigo>&e=<etapa>` fija el grupo y el examen, sin selector; sin parámetros/código válido no inicia examen.
-- Panel 📤 Compartir muestra links separados por grupo y etapa, con Copiar/Compartir.
 - Al guardar, el frontend manda el código y la función SQL valida que corresponda al mismo grupo.
 - Nueva migración `sql_grupos_link.sql`: genera código corto para grupos actuales y nuevos, reemplaza la RPC de guardado y quita la política de inserción directa en resultados.
-- Oscar confirmó que ejecutó la migración en Supabase.
-- QA web contra Supabase real: código de grupo cargado, grupo/etapa fijados, selectores ocultos y examen Etapa 1 inicia con sus 15 preguntas; no se guardó ningún resultado. La RPC rechaza código inválido con HTTP 400 antes de insertar. Panel local genera dos links por grupo con Copiar/Compartir.
-- APK v3.3 construida con `versionCode 4` y `versionName 3.3`; contiene el HTML actualizado. No hay dispositivo Android conectado para probar la interfaz en APK.
-- Autorización de Oscar recibida; commit `dda58aa` pusheado a `master`; Release [v3.3](https://github.com/orioszz201/examen-irca/releases/tag/v3.3) publicado con `RZProExamen-v3.3-debug.apk`.
-- SHA-256 del APK: `5a27aa27f2c2745476b61a8b827d21dd164078f709af96ac14d70e4bbc9cd8b5`.
-- GitHub Pages terminó el despliegue de `dda58aa`; QA del link público también abrió Etapa 1 con 15 preguntas, sin guardar resultado ni errores JavaScript.
-- En la página web aparecen 404 de `capacitor.js` y `capacitor-share.js`, archivos solo necesarios dentro del APK; no afectaron el flujo web. No hubo dispositivo Android conectado para probar el APK.
 
-**Siguiente paso:** retomar los pendientes de ⏱️ Horas y PDF del APK.
+**Siguiente paso:** terminar y validar v3.4; luego retomar los pendientes de ⏱️ Horas y PDF del APK.
 
 ## Novedad v3.2 (2026-11-18)
 Control de horas reorganizado:
