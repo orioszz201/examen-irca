@@ -1,10 +1,12 @@
 # RZ Pro Examen — Estado al 2026-11-30
 
-**Trabajo en curso v3.4:** selector del grupo/etapa en el panel de compartir.
+**Release v3.4 (2026-11-30):** selector del grupo/etapa en el panel de compartir.
 - En 📤 Compartir ahora se eligen grupo y etapa en dos desplegables y hay un solo botón «Compartir enlace».
 - El enlace mantiene grupo y etapa fijos; el alumno no ve selectores.
-- QA local: un solo botón, selector de grupo y etapa, enlace generado con ambas opciones y sin desborde horizontal a 360 px.
-- Android configurado localmente como `versionCode 5` / `versionName 3.4`; falta construir APK y obtener permiso explícito para publicar con el token guardado.
+- QA local: un solo botón, selector de grupo y etapa, enlace generado con ambas opciones y sin desborde horizontal a 360 px. La versión anterior ya se probó en el sitio público con Supabase real; no se creó resultado de prueba.
+- APK construida con `versionCode 5` / `versionName 3.4`; el bundle APK incluye ambos selectores y un botón único. Sin dispositivo Android conectado para prueba manual.
+- Commit `3506ab1` pusheado a `master`; Release [v3.4](https://github.com/orioszz201/examen-irca/releases/tag/v3.4) publicado con `RZProExamen-v3.4-debug.apk`.
+- SHA-256 del APK: `d6101ce1ffec68dbf28014e13bc5892931a8fd5082a9d7fbb5a6321a9d50a2bf`.
 
 ## Release v3.3 (2026-11-30)
 - Links fijos por grupo + etapa; selector eliminado en la vista del alumno.
@@ -19,7 +21,7 @@
 - Al guardar, el frontend manda el código y la función SQL valida que corresponda al mismo grupo.
 - Nueva migración `sql_grupos_link.sql`: genera código corto para grupos actuales y nuevos, reemplaza la RPC de guardado y quita la política de inserción directa en resultados.
 
-**Siguiente paso:** terminar y validar v3.4; luego retomar los pendientes de ⏱️ Horas y PDF del APK.
+**Siguiente paso:** confirmar el despliegue de GitHub Pages v3.4; luego retomar los pendientes de ⏱️ Horas y PDF del APK.
 
 ## Novedad v3.2 (2026-11-18)
 Control de horas reorganizado:
