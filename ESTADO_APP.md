@@ -1,6 +1,6 @@
-# RZ Pro Examen — Estado al 2026-11-30
+# RZ Pro Examen — Estado al 2026-12-02
 
-## Preparación v3.6 — Compartir práctica de Electricidad
+## Release v3.6 — Compartir práctica de Electricidad
 - Nueva sección **⚡ Electricidad** en el panel: tema de la calendarización seleccionable y editable para cada envío.
 - Los temas personalizados se guardan por separado en el dispositivo y se pueden reutilizar; no altera la calendarización base.
 - Fecha editable (por defecto, el próximo jueves) y horario del grupo: jueves, 1:00 p. m.–5:00 p. m.
@@ -8,7 +8,8 @@
 - QA navegador: guardar/seleccionar tema agregado, edición temporal, fecha, vista previa y fotos; responsive a 360 px sin desborde y sin errores de consola.
 - QA Android: compilación Java de la app y del plugin Filesystem exitosa. Pendiente probar la llegada del caption y fotos a WhatsApp en un teléfono.
 - APK `RZ-TecnoFrio-v3.6-debug.apk` construida (versionCode 7, versionName 3.6); SHA-256 `b329338fd74deaf3c8f44d8f4ce05202800961c172b7dfde06d030d87e264c21`.
-- No había teléfono Android conectado para comprobar el envío real. Publicación de Release pendiente.
+- No había teléfono Android conectado para comprobar el envío real.
+- Commit `059c041` y tag `v3.6` pusheados. Release publicado: https://github.com/orioszz201/examen-irca/releases/tag/v3.6
 
 **Release v3.5:** cada nuevo envío genera otro intento para el mismo grupo/etapa.
 - El botón «Compartir enlace» crea un token nuevo; el token anterior de ese grupo+etapa queda anulado.
