@@ -6,6 +6,7 @@
 <title>RZ Pro Examen</title>
 <script src="capacitor.js"></script>
 <script src="capacitor-share.js"></script>
+<script src="capacitor-filesystem.js"></script>
 <style>
   :root {
     --primary: #065A82;
@@ -94,6 +95,9 @@
   .detalle p { margin-bottom: 10px; font-size: .85rem; }
   .detalle em { color: #667; }
   .linkbox { background: var(--light); border-radius: 8px; padding: 10px 12px; font-size: .9rem; word-break: break-all; margin: 10px 0; }
+  .foto-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .foto-preview img { width: 82px; height: 82px; object-fit: cover; border-radius: 8px; border: 1px solid #c7d6de; }
+  .mensaje-preview { white-space: pre-wrap; font: inherit; background: var(--light); border-radius: 8px; padding: 12px; margin: 10px 0; }
   .error-link { color: var(--bad); background: #fff4f2; border: 1px solid #f1c4bf; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
   .grupo-fijo { background: var(--light); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
   #enc-reporte, #firma-reporte { display: none; }
@@ -199,6 +203,7 @@
         <button data-sec="sec-resultados" class="activo" onclick="seccionPanel('sec-resultados')">📊 Resultados</button>
         <button data-sec="sec-grupos" onclick="seccionPanel('sec-grupos')">👥 Grupos</button>
         <button data-sec="sec-compartir" onclick="seccionPanel('sec-compartir')">📤 Compartir</button>
+        <button data-sec="sec-electricidad" onclick="seccionPanel('sec-electricidad')">⚡ Electricidad</button>
         <button data-sec="sec-examenes" onclick="seccionPanel('sec-examenes')">📝 Exámenes</button>
         <button data-sec="sec-horas" onclick="seccionPanel('sec-horas')">⏱️ Horas</button>
       </nav>
@@ -248,6 +253,41 @@
           </div>
           <div id="vista-enlace-compartir" class="linkbox">Seleccioná el grupo y la etapa.</div>
           <button id="btn-compartir-enlace" class="btn block" onclick="compartirLinkSeleccionado()" disabled>📤 Compartir enlace</button>
+        </section>
+        <section id="sec-electricidad" class="card hidden">
+          <h2>⚡ Electricidad — Compartir tema</h2>
+          <p class="muted">Elegí el tema, ajustá el texto si hace falta, agregá fotos y compartí todo junto por WhatsApp.</p>
+          <div class="field">
+            <label for="sel-tema-electricidad">Tema de la calendarización o tema agregado</label>
+            <select id="sel-tema-electricidad" onchange="seleccionarTemaElectricidad()">
+              <option value="">Cargando temas…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inp-tema-electricidad">Tema impartido (editable para este envío)</label>
+            <textarea id="inp-tema-electricidad" rows="3" placeholder="Seleccioná un tema o escribilo aquí" oninput="actualizarVistaElectricidad()"></textarea>
+          </div>
+          <div class="field">
+            <label for="inp-nuevo-tema-electricidad">Agregar un tema para reutilizar después</label>
+            <input type="text" id="inp-nuevo-tema-electricidad" placeholder="Escribí el tema nuevo">
+            <button type="button" class="btn ghost" style="margin-top:8px" onclick="guardarTemaAgregado()">➕ Guardar en temas agregados</button>
+          </div>
+          <div class="field">
+            <label for="inp-fecha-electricidad">Fecha de la clase</label>
+            <input type="date" id="inp-fecha-electricidad" onchange="actualizarVistaElectricidad()">
+            <p class="muted" style="margin-top:5px">Horario del grupo: jueves, de 1:00 p. m. a 5:00 p. m.</p>
+          </div>
+          <div class="field">
+            <label for="inp-fotos-electricidad">Fotos de la práctica (hasta 8)</label>
+            <input type="file" id="inp-fotos-electricidad" accept="image/*" multiple onchange="seleccionarFotosElectricidad(event)">
+            <div id="preview-fotos-electricidad" class="foto-preview"></div>
+            <p id="estado-fotos-electricidad" class="muted" style="margin-top:5px">No hay fotos seleccionadas.</p>
+          </div>
+          <div class="field">
+            <label>Vista previa del mensaje</label>
+            <div id="preview-mensaje-electricidad" class="mensaje-preview">Seleccioná o escribí el tema.</div>
+          </div>
+          <button id="btn-compartir-tema-electricidad" class="btn block" onclick="compartirTemaElectricidad()">📤 Compartir tema y fotos</button>
         </section>
         <section id="sec-examenes" class="card hidden">
           <h2>📝 Exámenes</h2>
@@ -795,12 +835,13 @@ async function mostrarPanel() {
   }
 }
 
-function seccionPanel(id) {
-  ["sec-resultados", "sec-grupos", "sec-compartir", "sec-examenes", "sec-horas"].forEach(s =>
+  function seccionPanel(id) {
+  ["sec-resultados", "sec-grupos", "sec-compartir", "sec-electricidad", "sec-examenes", "sec-horas"].forEach(s =>
     document.getElementById(s).classList.toggle("hidden", s !== id));
   document.querySelectorAll(".panel-nav button").forEach(b =>
     b.classList.toggle("activo", b.dataset.sec === id));
   if (id === "sec-horas") renderHoras();
+  if (id === "sec-electricidad") inicializarElectricidad();
 }
 
 async function agregarGrupo() {
@@ -1130,6 +1171,280 @@ async function compartirUrl(url, title, text) {
     try { await navigator.clipboard.writeText(url); alert("Link copiado al portapapeles:\n" + url); return; } catch (e) {}
   }
   prompt("Copiá este link:", url);
+}
+
+const TEMAS_ELECTRICIDAD_BASE = [
+  ["U1 · Electricidad", "Fundamentos de la electricidad"],
+  ["U1 · Electricidad", "Leyes y circuitos eléctricos"],
+  ["U2 · Generación y sistema nacional", "Generación y sistema eléctrico nacional"],
+  ["U3 · Herramientas y medición", "Herramientas y equipos de medición"],
+  ["U4 · Materiales y accesorios", "Materiales, protecciones y conductores"],
+  ["U4 · Materiales y accesorios", "Ductería y alambrado"],
+  ["U4 · Materiales y accesorios", "Conductores y empalmes"],
+  ["U5 · Partes y conexiones", "Tablero, subtablero y puesta a tierra"],
+  ["U5 · Partes y conexiones", "Circuitos residenciales de 120 V"],
+  ["U5 · Partes y conexiones", "Circuitos especiales de 240 V y estados del circuito"],
+  ["U6 · Cálculo y diseño", "Simbología, diagramas y fundamentos de diseño"],
+  ["U6 · Cálculo y diseño", "Cálculo de carga y cuadro de carga"],
+  ["U6 · Cálculo y diseño", "Acometidas, alimentadores, materiales y caída de tensión"],
+  ["U7 · Temas complementarios", "Requerimientos de distribuidora y tendido de acometida"],
+  ["U7 · Temas complementarios", "Presupuesto eléctrico y tramitología"],
+  ["U8 · Prácticas de taller", "Armado de caja térmica y subtablero"],
+  ["U8 · Prácticas de taller", "Luces, toma sencillo y luminarias de un punto"],
+  ["U8 · Prácticas de taller", "Tomas dobles polarizados y luminarias de dos puntos"],
+  ["U8 · Prácticas de taller", "Luminarias controladas desde uno, dos y tres puntos"],
+  ["U8 · Prácticas de taller", "Dimmer, fotocelda y sensor de movimiento"],
+  ["U8 · Prácticas de taller", "Circuito mixto y toma industrial de 240 V"],
+  ["U8 · Prácticas de taller", "Timbre y luminaria de emergencia"],
+  ["Repaso / SIGET", "Repaso, tendidos y circuitos compuestos tipo SIGET"],
+  ["SIGET", "Preparación del examen SIGET"]
+];
+const KEY_TEMAS_ELECTRICIDAD = "rz_electricidad_temas_agregados";
+const MAX_FOTOS_ELECTRICIDAD = 8;
+let fotosElectricidad = [];
+let urlsPreviewElectricidad = [];
+let electricidadInicializada = false;
+
+function leerTemasAgregados() {
+  try {
+    const temas = JSON.parse(localStorage.getItem(KEY_TEMAS_ELECTRICIDAD) || "[]");
+    return Array.isArray(temas) ? temas.filter(t => typeof t === "string" && t.trim()) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function renderTemasElectricidad() {
+  const select = document.getElementById("sel-tema-electricidad");
+  if (!select) return;
+  const previo = select.value;
+  select.replaceChildren(new Option("Elegí un tema…", ""));
+
+  const base = document.createElement("optgroup");
+  base.label = "Temas del plan y calendarización";
+  TEMAS_ELECTRICIDAD_BASE.forEach(([unidad, tema], i) => {
+    const option = new Option(unidad + " — " + tema, "base:" + i);
+    base.appendChild(option);
+  });
+  select.appendChild(base);
+
+  const agregados = leerTemasAgregados();
+  if (agregados.length) {
+    const extra = document.createElement("optgroup");
+    extra.label = "Temas agregados";
+    agregados.forEach((tema, i) => extra.appendChild(new Option(tema, "extra:" + i)));
+    select.appendChild(extra);
+  }
+  if (previo && [...select.options].some(o => o.value === previo)) select.value = previo;
+}
+
+function seleccionarTemaElectricidad() {
+  const value = document.getElementById("sel-tema-electricidad").value;
+  let tema = "";
+  if (value.startsWith("base:")) {
+    const index = Number(value.slice(5));
+    tema = TEMAS_ELECTRICIDAD_BASE[index]?.[1] || "";
+  } else if (value.startsWith("extra:")) {
+    const index = Number(value.slice(6));
+    tema = leerTemasAgregados()[index] || "";
+  }
+  document.getElementById("inp-tema-electricidad").value = tema;
+  actualizarVistaElectricidad();
+}
+
+function guardarTemaAgregado() {
+  const input = document.getElementById("inp-nuevo-tema-electricidad");
+  const tema = input.value.trim();
+  if (!tema) {
+    alert("Escribí el nombre del tema que querés agregar.");
+    input.focus();
+    return;
+  }
+  const agregados = leerTemasAgregados();
+  const duplicado = agregados.some(t => t.toLocaleLowerCase() === tema.toLocaleLowerCase());
+  if (duplicado || TEMAS_ELECTRICIDAD_BASE.some(([, t]) => t.toLocaleLowerCase() === tema.toLocaleLowerCase())) {
+    alert("Ese tema ya está en la lista.");
+    return;
+  }
+  agregados.push(tema);
+  localStorage.setItem(KEY_TEMAS_ELECTRICIDAD, JSON.stringify(agregados));
+  renderTemasElectricidad();
+  const select = document.getElementById("sel-tema-electricidad");
+  select.value = "extra:" + (agregados.length - 1);
+  document.getElementById("inp-tema-electricidad").value = tema;
+  input.value = "";
+  actualizarVistaElectricidad();
+}
+
+function fechaJuevesSiguiente() {
+  const fecha = new Date();
+  fecha.setHours(12, 0, 0, 0);
+  const dias = (4 - fecha.getDay() + 7) % 7;
+  fecha.setDate(fecha.getDate() + dias);
+  return [fecha.getFullYear(), String(fecha.getMonth() + 1).padStart(2, "0"), String(fecha.getDate()).padStart(2, "0")].join("-");
+}
+
+function formatearFechaClase(valor) {
+  if (!valor) return "";
+  const partes = valor.split("-").map(Number);
+  if (partes.length !== 3 || partes.some(n => !n)) return "";
+  const fecha = new Date(partes[0], partes[1] - 1, partes[2], 12);
+  const texto = new Intl.DateTimeFormat("es-SV", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric"
+  }).format(fecha);
+  return texto.charAt(0).toLocaleUpperCase("es-SV") + texto.slice(1);
+}
+
+function construirMensajeElectricidad() {
+  const tema = document.getElementById("inp-tema-electricidad")?.value.trim() || "";
+  const fecha = formatearFechaClase(document.getElementById("inp-fecha-electricidad")?.value || "");
+  if (!tema) return "";
+  return [
+    "⚡ Diplomado en Electricidad Residencial",
+    fecha ? "📅 " + fecha : "",
+    fecha ? "🕐 1:00 p. m. a 5:00 p. m." : "",
+    "📘 Tema impartido: " + tema
+  ].filter(Boolean).join("\n");
+}
+
+function actualizarVistaElectricidad() {
+  const preview = document.getElementById("preview-mensaje-electricidad");
+  if (preview) preview.textContent = construirMensajeElectricidad() || "Seleccioná o escribí el tema.";
+}
+
+function seleccionarFotosElectricidad(event) {
+  const seleccionadas = Array.from(event.target.files || []);
+  const estado = document.getElementById("estado-fotos-electricidad");
+  const preview = document.getElementById("preview-fotos-electricidad");
+  fotosElectricidad = [];
+  urlsPreviewElectricidad.forEach(url => URL.revokeObjectURL(url));
+  urlsPreviewElectricidad = [];
+  preview.replaceChildren();
+
+  if (seleccionadas.length > MAX_FOTOS_ELECTRICIDAD) {
+    event.target.value = "";
+    estado.textContent = "Podés seleccionar hasta " + MAX_FOTOS_ELECTRICIDAD + " fotos.";
+    return;
+  }
+  const noImagenes = seleccionadas.filter(file => !file.type.startsWith("image/"));
+  if (noImagenes.length) {
+    event.target.value = "";
+    estado.textContent = "Seleccioná solo archivos de imagen.";
+    return;
+  }
+  fotosElectricidad = seleccionadas;
+  seleccionadas.forEach(file => {
+    const url = URL.createObjectURL(file);
+    urlsPreviewElectricidad.push(url);
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "Vista previa de " + file.name;
+    preview.appendChild(img);
+  });
+  estado.textContent = seleccionadas.length
+    ? seleccionadas.length + " foto(s) seleccionada(s)."
+    : "No hay fotos seleccionadas.";
+}
+
+function archivoABase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(new Error("No se pudo leer " + file.name));
+    reader.readAsDataURL(file);
+  });
+}
+
+function extensionImagen(file) {
+  const porTipo = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+    "image/gif": "gif", "image/heic": "heic", "image/heif": "heif"
+  };
+  return porTipo[file.type] || (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+}
+
+async function limpiarFotosTemporales(filesystem) {
+  try {
+    const listado = await filesystem.readdir({ directory: "CACHE" });
+    const temporales = (listado.files || []).filter(f => f.type === "file" && f.name.startsWith("electricidad-share-"));
+    await Promise.all(temporales.map(f => filesystem.deleteFile({ path: f.name, directory: "CACHE" }).catch(() => {})));
+  } catch (e) {
+    // La carpeta de caché puede no tener archivos previos.
+  }
+}
+
+async function compartirTemaElectricidad() {
+  const texto = construirMensajeElectricidad();
+  if (!texto) {
+    alert("Seleccioná o escribí el tema impartido.");
+    document.getElementById("inp-tema-electricidad").focus();
+    return;
+  }
+  if (!fotosElectricidad.length) {
+    alert("Seleccioná al menos una foto de la práctica.");
+    document.getElementById("inp-fotos-electricidad").click();
+    return;
+  }
+
+  const boton = document.getElementById("btn-compartir-tema-electricidad");
+  boton.disabled = true;
+  boton.textContent = "Preparando tema y fotos…";
+  try {
+    const capacitor = window.Capacitor;
+    const nativo = capacitor && typeof capacitor.isNativePlatform === "function" && capacitor.isNativePlatform();
+    const sharePlugin = capacitor?.Plugins?.Share;
+
+    if (nativo && sharePlugin) {
+      const filesystem = capacitor.Plugins?.Filesystem;
+      if (!filesystem) throw new Error("Falta sincronizar el plugin de archivos de la app.");
+      await limpiarFotosTemporales(filesystem);
+      const rutas = [];
+      for (let i = 0; i < fotosElectricidad.length; i++) {
+        const file = fotosElectricidad[i];
+        const nombre = "electricidad-share-" + Date.now() + "-" + i + "." + extensionImagen(file);
+        const guardado = await filesystem.writeFile({
+          path: nombre,
+          data: await archivoABase64(file),
+          directory: "CACHE"
+        });
+        rutas.push(guardado.uri);
+      }
+      await sharePlugin.share({
+        title: "Registro de práctica · Electricidad Residencial",
+        text: texto,
+        files: rutas,
+        dialogTitle: "Compartir tema y fotos"
+      });
+      return;
+    }
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: fotosElectricidad })) {
+      await navigator.share({
+        title: "Registro de práctica · Electricidad Residencial",
+        text: texto,
+        files: fotosElectricidad
+      });
+      return;
+    }
+    throw new Error("Este dispositivo/navegador no permite compartir texto y fotos juntos. Probá desde el APK de la app.");
+  } catch (err) {
+    if (err?.name !== "AbortError") alert("No se pudo abrir la opción de compartir: " + (err.message || err));
+  } finally {
+    boton.disabled = false;
+    boton.textContent = "📤 Compartir tema y fotos";
+  }
+}
+
+function inicializarElectricidad() {
+  if (!electricidadInicializada) {
+    renderTemasElectricidad();
+    const fecha = document.getElementById("inp-fecha-electricidad");
+    if (!fecha.value) fecha.value = fechaJuevesSiguiente();
+    electricidadInicializada = true;
+  } else {
+    renderTemasElectricidad();
+  }
+  actualizarVistaElectricidad();
 }
 
 async function vaciarResultados() {

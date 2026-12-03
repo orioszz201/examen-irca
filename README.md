@@ -9,4 +9,6 @@ App para aplicar exámenes de conocimiento (Etapa 1 · Refrigeración y Etapa 2 
 
 Para activar los enlaces fijos en una base existente, ejecutar `sql_grupos_link.sql` en Supabase. Para v3.5, ejecutar además `sql_enlaces_nuevos_intentos.sql` **antes** de publicar: cada envío crea un enlace nuevo y revoca el anterior del mismo grupo y etapa.
 
+La sección **Electricidad** permite preparar publicaciones con tema, fecha y fotos. Para sincronizar el APK, copiar `index.html` y `capacitor-filesystem.js` a `www/` antes de `npx cap sync android`.
+
 Rz-Pro Servicio Técnico · Oscar G. Ríos
