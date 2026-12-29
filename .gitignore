@@ -5,3 +5,7 @@ node_modules/
 www/
 android/
 *.apk
+
+# Claves de prácticas (nunca al repo público)
+sql_clave_*.sql
+practicas_electricidad/

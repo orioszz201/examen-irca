@@ -1,6 +1,16 @@
-# RZ Pro Examen — Estado al 2026-12-02
+# RZ Pro Examen — Estado al 2026-12-28
 
-## Release v3.6 — Compartir práctica de Electricidad
+## Release v3.7 — Prácticas de Electricidad con clave (EN PREPARACIÓN, aún sin publicar)
+- Nueva sección **✏️ Prácticas** en el panel: elige grupo + práctica, comparte el enlace y ve las notas (nombre, nota, % y preguntas falladas).
+- Enlace del alumno: `?g=<codigo>&p=<practica>&l=<token>`. El alumno pone su nombre y marca a/b/c por pregunta (sin enunciados: la práctica va impresa). Se califica en el servidor, ve nota + preguntas falladas (sin la correcta). **Un solo intento** por nombre, práctica y grupo; el dispositivo recuerda su nota.
+- Compartir otra vez el enlace de la misma práctica y grupo devuelve el **mismo** enlace vigente (no anula el anterior, a diferencia de los exámenes).
+- Lista de temas de ⚡ Electricidad reemplazada por la **calendarización oficial M01–M24** (sin agregar ni mover temas).
+- Primera práctica: **M09** (Ley de Ohm, potencia, serie/paralelo/mixto), 10 preguntas a/b/c. Fuente única: `practicas_electricidad/build_m09.py` (genera PDF alumno, hoja del instructor y SQL de clave). Para otra práctica: duplicar el script, sumarla a `PRACTICAS_ELECTRICIDAD` en `index.html` y cargar su clave.
+- SQL nuevo (solo crea objetos nuevos; no toca los exámenes): `sql_electricidad_practicas.sql` y luego `sql_clave_M09.sql` (clave validada por Oscar antes de pegarla).
+- QA: SQL probado en Postgres 16 local (califica, duplicados, enlaces inválidos, clave oculta); frontend probado en navegador a 360 px con Supabase simulado.
+- Pendiente: pegar SQL en Supabase, construir APK v3.7 (`versionCode 8`), probar en teléfono, publicar release.
+
+## Release v3.6 (2026-12-02) — Compartir práctica de Electricidad
 - Nueva sección **⚡ Electricidad** en el panel: tema de la calendarización seleccionable y editable para cada envío.
 - Los temas personalizados se guardan por separado en el dispositivo y se pueden reutilizar; no altera la calendarización base.
 - Fecha editable (por defecto, el próximo jueves) y horario del grupo: jueves, 1:00 p. m.–5:00 p. m.

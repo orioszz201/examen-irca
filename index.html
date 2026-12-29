@@ -127,6 +127,21 @@
     .panel-nav { flex-direction: row; min-width: 0; width: 100%; overflow-x: auto; position: static; }
     .panel-nav button { white-space: nowrap; }
   }
+  .pq { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #e6edf1; }
+  .pq.falta { background: #fff4f2; border-radius: 8px; }
+  .pq .pn { min-width: 34px; font-weight: 800; color: var(--primary); font-size: 1.1rem; }
+  .pq .popts { display: flex; gap: 8px; flex: 1; }
+  .pq label.pbtn { flex: 1; position: relative; text-align: center; }
+  .pq label.pbtn input { position: absolute; opacity: 0; pointer-events: none; }
+  .pq label.pbtn span {
+    display: block; padding: 13px 0; border: 1.5px solid #c7d6de; border-radius: 10px;
+    font-weight: 800; font-size: 1.15rem; color: var(--primary); background: #fff; cursor: pointer;
+  }
+  .pq label.pbtn input:checked + span { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .fallas { background: #fff4f2; border: 1px solid #f1c4bf; border-radius: 8px; padding: 12px; margin: 14px 0; }
+  .todas-ok { background: #eef9f0; border: 1px solid #b9e2c1; border-radius: 8px; padding: 12px; margin: 14px 0; }
+  #tabla-practicas { overflow-x: auto; }
+  #tabla-practicas table { min-width: 560px; }
   .hidden { display: none; }
   .muted { color: #667; font-size: .82rem; }
   footer {
@@ -138,7 +153,7 @@
 <body>
 <header>
   <h1>RZ Pro Examen</h1>
-  <div class="sub">Prueba de Conocimientos · Diplomado en Refrigeración y Aire Acondicionado — IRCA</div>
+  <div class="sub" id="hdr-sub">Prueba de Conocimientos · Diplomado en Refrigeración y Aire Acondicionado — IRCA</div>
   <div class="sub">by Oscar Ríos</div>
 </header>
 
@@ -196,6 +211,26 @@
     </div>
   </div>
 
+  <!-- PRÁCTICA (Electricidad) -->
+  <div id="vista-practica" class="card hidden">
+    <h2 id="titulo-practica"></h2>
+    <p class="muted">Alumno: <strong id="nombre-practica"></strong></p>
+    <p class="muted" style="margin-bottom:10px">Marca una letra por pregunta. Solo tienes un intento.</p>
+    <div id="filas-practica"></div>
+    <button class="btn block" id="btn-enviar-practica" style="margin-top:14px" onclick="enviarPractica()">Enviar y calificar</button>
+  </div>
+
+  <div id="vista-practica-res" class="card hidden">
+    <div class="score">
+      <div>Tu nota</div>
+      <div class="nota"><span id="pr-nota"></span>/<span id="pr-total"></span></div>
+      <div class="de" id="pr-pct"></div>
+      <div id="pr-estado"></div>
+    </div>
+    <div id="pr-detalle"></div>
+    <p class="muted" style="text-align:center">Tu nota ya quedó guardada. Solo hay un intento por práctica.</p>
+  </div>
+
   <!-- PANEL -->
   <div id="vista-panel" class="hidden">
     <div class="panel-shell">
@@ -204,6 +239,7 @@
         <button data-sec="sec-grupos" onclick="seccionPanel('sec-grupos')">👥 Grupos</button>
         <button data-sec="sec-compartir" onclick="seccionPanel('sec-compartir')">📤 Compartir</button>
         <button data-sec="sec-electricidad" onclick="seccionPanel('sec-electricidad')">⚡ Electricidad</button>
+        <button data-sec="sec-practicas" onclick="seccionPanel('sec-practicas')">✏️ Prácticas</button>
         <button data-sec="sec-examenes" onclick="seccionPanel('sec-examenes')">📝 Exámenes</button>
         <button data-sec="sec-horas" onclick="seccionPanel('sec-horas')">⏱️ Horas</button>
       </nav>
@@ -288,6 +324,25 @@
             <div id="preview-mensaje-electricidad" class="mensaje-preview">Seleccioná o escribí el tema.</div>
           </div>
           <button id="btn-compartir-tema-electricidad" class="btn block" onclick="compartirTemaElectricidad()">📤 Compartir tema y fotos</button>
+        </section>
+        <section id="sec-practicas" class="card hidden">
+          <h2>📝 Prácticas de Electricidad con clave</h2>
+          <p class="muted">El alumno resuelve la práctica en papel y luego marca sus letras (a, b o c) en el enlace. Se califica al instante y solo tiene un intento.</p>
+          <div class="field">
+            <label for="sel-grupo-practica">Grupo</label>
+            <select id="sel-grupo-practica" onchange="cargarResultadosPracticas()">
+              <option value="">Cargando grupos…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sel-practica">Práctica</label>
+            <select id="sel-practica" onchange="cargarResultadosPracticas()"></select>
+          </div>
+          <div id="vista-enlace-practica" class="linkbox">Elegí el grupo y la práctica. Mientras el enlace esté vigente, compartirlo de nuevo envía el mismo.</div>
+          <button id="btn-compartir-practica" class="btn block" onclick="compartirPractica()" disabled>📤 Compartir enlace de práctica</button>
+          <h2 style="margin-top:22px">📊 Resultados de la práctica</h2>
+          <div id="stats-practicas" class="stats"></div>
+          <div id="tabla-practicas"><p class="muted">Elegí una práctica para ver las notas.</p></div>
         </section>
         <section id="sec-examenes" class="card hidden">
           <h2>📝 Exámenes</h2>
@@ -558,6 +613,13 @@ async function resolverLinkAlumno() {
   const error = document.getElementById("error-link");
   const boton = document.getElementById("btn-iniciar");
 
+  // Enlace de práctica de Electricidad (?g=GRUPO&p=M09&l=TOKEN)
+  const practicaId = (params.get("p") || "").trim().toUpperCase();
+  if (practicaId) {
+    await resolverLinkPractica(codigo, practicaId, token);
+    return;
+  }
+
   const bloquear = mensaje => {
     linkAlumnoValido = false;
     document.getElementById("campos-seleccion").classList.add("hidden");
@@ -617,7 +679,7 @@ function pintarGruposHoras() {
 }
 
 function mostrar(id) {
-  ["vista-inicio", "vista-examen", "vista-resultado", "vista-panel"].forEach(v =>
+  ["vista-inicio", "vista-examen", "vista-resultado", "vista-practica", "vista-practica-res", "vista-panel"].forEach(v =>
     document.getElementById(v).classList.toggle("hidden", v !== id));
   window.scrollTo(0, 0);
 }
@@ -836,12 +898,13 @@ async function mostrarPanel() {
 }
 
   function seccionPanel(id) {
-  ["sec-resultados", "sec-grupos", "sec-compartir", "sec-electricidad", "sec-examenes", "sec-horas"].forEach(s =>
+  ["sec-resultados", "sec-grupos", "sec-compartir", "sec-electricidad", "sec-practicas", "sec-examenes", "sec-horas"].forEach(s =>
     document.getElementById(s).classList.toggle("hidden", s !== id));
   document.querySelectorAll(".panel-nav button").forEach(b =>
     b.classList.toggle("activo", b.dataset.sec === id));
   if (id === "sec-horas") renderHoras();
   if (id === "sec-electricidad") inicializarElectricidad();
+  if (id === "sec-practicas") renderGruposPractica();
 }
 
 async function agregarGrupo() {
@@ -1102,6 +1165,7 @@ function renderLinksGrupos() {
 
   if (previo && gruposInfo.some(g => g.codigo === previo)) sel.value = previo;
   actualizarEnlaceSeleccionado();
+  renderGruposPractica();
 }
 
 function actualizarEnlaceSeleccionado() {
@@ -1174,30 +1238,30 @@ async function compartirUrl(url, title, text) {
 }
 
 const TEMAS_ELECTRICIDAD_BASE = [
-  ["U1 · Electricidad", "Fundamentos de la electricidad"],
-  ["U1 · Electricidad", "Leyes y circuitos eléctricos"],
-  ["U2 · Generación y sistema nacional", "Generación y sistema eléctrico nacional"],
-  ["U3 · Herramientas y medición", "Herramientas y equipos de medición"],
-  ["U4 · Materiales y accesorios", "Materiales, protecciones y conductores"],
-  ["U4 · Materiales y accesorios", "Ductería y alambrado"],
-  ["U4 · Materiales y accesorios", "Conductores y empalmes"],
-  ["U5 · Partes y conexiones", "Tablero, subtablero y puesta a tierra"],
-  ["U5 · Partes y conexiones", "Circuitos residenciales de 120 V"],
-  ["U5 · Partes y conexiones", "Circuitos especiales de 240 V y estados del circuito"],
-  ["U6 · Cálculo y diseño", "Simbología, diagramas y fundamentos de diseño"],
-  ["U6 · Cálculo y diseño", "Cálculo de carga y cuadro de carga"],
-  ["U6 · Cálculo y diseño", "Acometidas, alimentadores, materiales y caída de tensión"],
-  ["U7 · Temas complementarios", "Requerimientos de distribuidora y tendido de acometida"],
-  ["U7 · Temas complementarios", "Presupuesto eléctrico y tramitología"],
-  ["U8 · Prácticas de taller", "Armado de caja térmica y subtablero"],
-  ["U8 · Prácticas de taller", "Luces, toma sencillo y luminarias de un punto"],
-  ["U8 · Prácticas de taller", "Tomas dobles polarizados y luminarias de dos puntos"],
-  ["U8 · Prácticas de taller", "Luminarias controladas desde uno, dos y tres puntos"],
-  ["U8 · Prácticas de taller", "Dimmer, fotocelda y sensor de movimiento"],
-  ["U8 · Prácticas de taller", "Circuito mixto y toma industrial de 240 V"],
-  ["U8 · Prácticas de taller", "Timbre y luminaria de emergencia"],
-  ["Repaso / SIGET", "Repaso, tendidos y circuitos compuestos tipo SIGET"],
-  ["SIGET", "Preparación del examen SIGET"]
+  ["M01", "Introducción al diplomado, historia, tipos de electricidad y parámetros eléctricos"],
+  ["M02", "Sistema eléctrico nacional, generación y clasificación de servicios y conexiones"],
+  ["M03", "Herramientas y equipo de medición"],
+  ["M04", "Equipo de seguridad personal y colectiva, tipos y funciones de conductores"],
+  ["M05", "Tipos de ductería y cálculo de cantidad de cables por ductería"],
+  ["M06", "Teoría y práctica de empalmes"],
+  ["M07", "Accesorios eléctricos, caja térmica y breaker. Conexiones eléctricas residenciales"],
+  ["M08", "Sistema de puesta a tierra y polarización"],
+  ["M09", "Ley de Ohm, ley de potencia, circuitos serie, paralelo y mixto"],
+  ["M10", "Normativa y diseño de instalaciones eléctricas residenciales, diagramas esquemáticos, multifilares y unifilares"],
+  ["M11", "Cuadro de carga"],
+  ["M12", "Requerimientos de la distribuidora. Tipos de conexión de acometidas y tendidos"],
+  ["M13", "Práctica conexión de caja térmica y cuerpo terminal"],
+  ["M14", "Práctica luces y toma sencillo"],
+  ["M15", "Práctica de tomas dobles polarizados y luminarias de 2 puntos"],
+  ["M16", "Práctica de luminarias controladas de 1, 2 y 3 puntos"],
+  ["M17", "Práctica de control de luminarias con dimmer, fotocelda y switch de diferentes puntos"],
+  ["M18", "Práctica circuitos 120 V y 240 V"],
+  ["M19", "Práctica de enchiclado y preformadas"],
+  ["M20", "Repaso de teoría, normativa y práctica de tendidos"],
+  ["M21", "Circuitos compuestos tipo SIGET"],
+  ["M22", "Circuitos compuestos tipo SIGET"],
+  ["M23", "Circuitos compuestos tipo SIGET"],
+  ["M24", "Preparación examen SIGET"]
 ];
 const KEY_TEMAS_ELECTRICIDAD = "rz_electricidad_temas_agregados";
 const MAX_FOTOS_ELECTRICIDAD = 8;
@@ -1221,9 +1285,9 @@ function renderTemasElectricidad() {
   select.replaceChildren(new Option("Elegí un tema…", ""));
 
   const base = document.createElement("optgroup");
-  base.label = "Temas del plan y calendarización";
+  base.label = "Calendarización oficial M01–M24";
   TEMAS_ELECTRICIDAD_BASE.forEach(([unidad, tema], i) => {
-    const option = new Option(unidad + " — " + tema, "base:" + i);
+    const option = new Option(unidad + " · " + tema, "base:" + i);
     base.appendChild(option);
   });
   select.appendChild(base);
@@ -1458,6 +1522,274 @@ async function vaciarResultados() {
     await mostrarPanel();
   } catch (err) {
     alert("Error al borrar: " + err.message);
+  }
+}
+
+// ===================== PRÁCTICAS DE ELECTRICIDAD (con clave a/b/c) =====================
+// Para agregar otra práctica: sumarla aquí y cargar su clave en Supabase (practicas_claves).
+const PRACTICAS_ELECTRICIDAD = {
+  M09: { titulo: "M09 · Ley de Ohm, Ley de potencia, Circuitos serie, paralelo y mixto" }
+};
+let practicaActual = null;
+
+function mensajeError(err) {
+  const t = String((err && err.message) || err || "");
+  try { const j = JSON.parse(t); if (j && j.message) return j.message; } catch (e) { /* texto plano */ }
+  return t;
+}
+
+async function rpcPractica(nombre, cuerpo) {
+  const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + nombre, {
+    method: "POST",
+    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(cuerpo)
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function crearUrlPractica(codigo, practica, token) {
+  const url = new URL("https://orioszz201.github.io/examen-irca/");
+  url.searchParams.set("g", codigo);
+  url.searchParams.set("p", practica);
+  url.searchParams.set("l", token);
+  return url.toString();
+}
+
+async function resolverLinkPractica(codigo, id, token) {
+  const error = document.getElementById("error-link");
+  const boton = document.getElementById("btn-iniciar");
+  const bloquear = mensaje => {
+    linkAlumnoValido = false;
+    document.getElementById("campos-seleccion").classList.add("hidden");
+    document.getElementById("grupo-fijo").classList.add("hidden");
+    document.getElementById("titulo-inicio").textContent = "Necesitas el enlace de tu grupo";
+    error.textContent = mensaje;
+    error.classList.remove("hidden");
+    boton.disabled = true;
+  };
+  document.getElementById("hdr-sub").textContent = "Práctica · Diplomado en Electricidad Residencial — IRCA";
+
+  const def = PRACTICAS_ELECTRICIDAD[id];
+  if (!def || !codigo || !token) {
+    bloquear("Este enlace no está completo. Pídele a tu instructor el enlace de la práctica.");
+    return;
+  }
+
+  let info;
+  try {
+    const data = await rpcPractica("validar_enlace_practica", { p_token: token, p_codigo: codigo, p_practica: id });
+    info = data && data[0];
+  } catch (e) {
+    bloquear("No se pudo validar el enlace. Revisa tu internet y vuelve a abrirlo.");
+    return;
+  }
+  if (!info || !info.nombre_grupo || !info.total) {
+    bloquear("Este enlace no es válido o ya no está vigente. Pídele a tu instructor el enlace de la práctica.");
+    return;
+  }
+
+  practicaActual = { id: id, titulo: def.titulo, grupo: info.nombre_grupo, codigo: codigo, token: token, total: info.total, nombre: "" };
+
+  // Si este dispositivo ya envió la práctica, se vuelve a mostrar su nota
+  try {
+    const guardado = JSON.parse(localStorage.getItem("rz_prac_" + token) || "null");
+    if (guardado && guardado.total) { mostrarResultadoPractica(guardado); return; }
+  } catch (e) { /* sin resultado guardado */ }
+
+  linkAlumnoValido = true;
+  document.getElementById("campos-seleccion").classList.add("hidden");
+  const fijo = document.getElementById("grupo-fijo");
+  fijo.textContent = "Grupo: " + info.nombre_grupo + " · " + def.titulo;
+  fijo.classList.remove("hidden");
+  document.getElementById("titulo-inicio").textContent = "Escribe tu nombre para empezar";
+  boton.textContent = "Empezar práctica";
+  boton.onclick = iniciarPractica;
+  error.classList.add("hidden");
+  boton.disabled = false;
+}
+
+function iniciarPractica() {
+  if (!practicaActual) return;
+  const nombre = document.getElementById("inp-nombre").value.trim();
+  if (nombre.length < 3) { alert("Escribe tu nombre completo para empezar."); return; }
+  practicaActual.nombre = nombre;
+  document.getElementById("titulo-practica").textContent = practicaActual.titulo;
+  document.getElementById("nombre-practica").textContent = nombre;
+  const cont = document.getElementById("filas-practica");
+  cont.replaceChildren();
+  for (let i = 1; i <= practicaActual.total; i++) {
+    const fila = document.createElement("div");
+    fila.className = "pq";
+    fila.id = "pq-" + i;
+    const n = document.createElement("div");
+    n.className = "pn";
+    n.textContent = i + ".";
+    fila.appendChild(n);
+    const ops = document.createElement("div");
+    ops.className = "popts";
+    ["a", "b", "c"].forEach((letra, k) => {
+      const lab = document.createElement("label");
+      lab.className = "pbtn";
+      const inp = document.createElement("input");
+      inp.type = "radio";
+      inp.name = "pr" + i;
+      inp.value = String(k);
+      inp.onchange = () => fila.classList.remove("falta");
+      const sp = document.createElement("span");
+      sp.textContent = letra;
+      lab.appendChild(inp);
+      lab.appendChild(sp);
+      ops.appendChild(lab);
+    });
+    fila.appendChild(ops);
+    cont.appendChild(fila);
+  }
+  mostrar("vista-practica");
+}
+
+async function enviarPractica() {
+  if (!practicaActual) return;
+  const respuestas = [];
+  const faltan = [];
+  for (let i = 1; i <= practicaActual.total; i++) {
+    const sel = document.querySelector('input[name="pr' + i + '"]:checked');
+    respuestas.push(sel ? parseInt(sel.value, 10) : -1);
+    const fila = document.getElementById("pq-" + i);
+    if (!sel) { faltan.push(i); fila.classList.add("falta"); } else { fila.classList.remove("falta"); }
+  }
+  let msg = "Solo tienes un intento. ¿Enviar tus respuestas?";
+  if (faltan.length) msg = "Te falta contestar: " + faltan.join(", ") + ".\n\nLas preguntas sin respuesta cuentan como falladas. ¿Enviar de todos modos? (Solo hay un intento)";
+  if (!confirm(msg)) return;
+
+  const btn = document.getElementById("btn-enviar-practica");
+  btn.disabled = true;
+  btn.textContent = "Calificando…";
+  try {
+    const data = await rpcPractica("enviar_practica", {
+      p_nombre: practicaActual.nombre, p_practica: practicaActual.id, p_respuestas: respuestas,
+      p_grupo: practicaActual.grupo, p_codigo: practicaActual.codigo, p_token: practicaActual.token
+    });
+    const r = data && data[0];
+    if (!r) throw new Error("Respuesta vacía del servidor.");
+    const guardado = { nota: r.nota, total: r.total, pct: r.pct, falladas: r.falladas || [] };
+    try { localStorage.setItem("rz_prac_" + practicaActual.token, JSON.stringify(guardado)); } catch (e) { /* sin almacenamiento */ }
+    mostrarResultadoPractica(guardado);
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = "Enviar y calificar";
+    alert("No se pudo enviar: " + mensajeError(err));
+  }
+}
+
+function mostrarResultadoPractica(r) {
+  document.getElementById("pr-nota").textContent = r.nota;
+  document.getElementById("pr-total").textContent = r.total;
+  document.getElementById("pr-pct").textContent = r.pct + "%";
+  const estado = document.getElementById("pr-estado");
+  estado.textContent = r.pct >= 70 ? "✅ Aprobado" : "❌ No aprobado";
+  estado.className = r.pct >= 70 ? "aprobado" : "reprobado";
+  const det = document.getElementById("pr-detalle");
+  if (r.falladas && r.falladas.length) {
+    det.innerHTML = '<div class="fallas"><strong>Preguntas falladas:</strong> ' + r.falladas.join(", ") +
+      '<br><span class="muted">Repásalas con tu instructor.</span></div>';
+  } else {
+    det.innerHTML = '<div class="todas-ok"><strong>¡Todas correctas!</strong></div>';
+  }
+  mostrar("vista-practica-res");
+}
+
+// ---- Panel del instructor ----
+function renderGruposPractica() {
+  const sel = document.getElementById("sel-grupo-practica");
+  const selP = document.getElementById("sel-practica");
+  if (!sel || !selP) return;
+  const previo = sel.value;
+  const previoP = selP.value;
+  sel.replaceChildren(new Option(gruposInfo.length ? "Elegí un grupo…" : "Sin grupos cargados", ""));
+  gruposInfo.forEach(g => sel.appendChild(new Option(g.nombre, g.codigo)));
+  if (previo && gruposInfo.some(g => g.codigo === previo)) sel.value = previo;
+  selP.replaceChildren(new Option("Elegí una práctica…", ""));
+  Object.keys(PRACTICAS_ELECTRICIDAD).forEach(id => selP.appendChild(new Option(PRACTICAS_ELECTRICIDAD[id].titulo, id)));
+  if (previoP && PRACTICAS_ELECTRICIDAD[previoP]) selP.value = previoP;
+  actualizarBotonPractica();
+}
+
+function actualizarBotonPractica() {
+  const g = document.getElementById("sel-grupo-practica").value;
+  const p = document.getElementById("sel-practica").value;
+  document.getElementById("btn-compartir-practica").disabled = !(g && PRACTICAS_ELECTRICIDAD[p]);
+}
+
+async function compartirPractica() {
+  const codigo = document.getElementById("sel-grupo-practica").value;
+  const id = document.getElementById("sel-practica").value;
+  const grupo = gruposInfo.find(g => g.codigo === codigo);
+  if (!grupo || !PRACTICAS_ELECTRICIDAD[id]) { alert("Elegí un grupo y una práctica."); return; }
+  const boton = document.getElementById("btn-compartir-practica");
+  const vista = document.getElementById("vista-enlace-practica");
+  boton.disabled = true;
+  boton.textContent = "Generando enlace…";
+  try {
+    const data = await rpcPractica("crear_enlace_practica", { p_codigo: codigo, p_practica: id });
+    const token = data && data[0] && data[0].token;
+    if (!token) throw new Error("Supabase no devolvió el enlace.");
+    const url = crearUrlPractica(codigo, id, token);
+    vista.textContent = url;
+    await compartirUrl(url, "Práctica " + id + " · " + grupo.nombre,
+      "Práctica " + PRACTICAS_ELECTRICIDAD[id].titulo + " — " + grupo.nombre);
+  } catch (err) {
+    vista.textContent = "No se pudo generar el enlace: " + mensajeError(err);
+  } finally {
+    boton.textContent = "📤 Compartir enlace de práctica";
+    actualizarBotonPractica();
+  }
+}
+
+async function cargarResultadosPracticas() {
+  actualizarBotonPractica();
+  const cont = document.getElementById("tabla-practicas");
+  const stats = document.getElementById("stats-practicas");
+  const id = document.getElementById("sel-practica").value;
+  const codigo = document.getElementById("sel-grupo-practica").value;
+  if (!PRACTICAS_ELECTRICIDAD[id]) {
+    stats.innerHTML = "";
+    cont.innerHTML = '<p class="muted">Elegí una práctica para ver las notas.</p>';
+    return;
+  }
+  const grupo = gruposInfo.find(g => g.codigo === codigo);
+  cont.innerHTML = '<p class="muted">Cargando…</p>';
+  try {
+    let q = "practica=eq." + encodeURIComponent(id) + "&select=*&order=creado_en.desc";
+    if (grupo) q += "&grupo=eq." + encodeURIComponent(grupo.nombre);
+    const res = await fetch(SUPABASE_URL + "/rest/v1/resultados_practicas?" + q, {
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const datos = await res.json();
+    if (!datos.length) {
+      stats.innerHTML = "";
+      cont.innerHTML = '<p class="muted">Todavía no hay notas para este filtro.</p>';
+      return;
+    }
+    const total = datos.length;
+    const prom = Math.round(datos.reduce((a, d) => a + (+d.pct || 0), 0) / total);
+    const aprob = datos.filter(d => (+d.pct || 0) >= 70).length;
+    stats.innerHTML =
+      '<div class="stat"><div class="n">' + total + '</div><div class="t">notas</div></div>' +
+      '<div class="stat"><div class="n">' + prom + '%</div><div class="t">promedio</div></div>' +
+      '<div class="stat"><div class="n">' + aprob + '</div><div class="t">aprobados (≥70)</div></div>';
+    let html = "<table><thead><tr><th>Nombre</th><th>Grupo</th><th>Nota</th><th>%</th><th>Falladas</th><th>Fecha</th></tr></thead><tbody>";
+    datos.forEach(d => {
+      const cls = (+d.pct || 0) >= 70 ? "pct-ok" : "pct-no";
+      const fecha = d.creado_en ? new Date(d.creado_en).toLocaleString("es-SV") : "";
+      html += "<tr><td>" + escaparHTML(d.nombre) + "</td><td>" + escaparHTML(d.grupo || "") + "</td><td>" + d.nota + "/" + d.total +
+        '</td><td class="' + cls + '">' + d.pct + "%</td><td>" + ((d.falladas || []).join(", ") || "—") + "</td><td>" + fecha + "</td></tr>";
+    });
+    cont.innerHTML = html + "</tbody></table>";
+  } catch (err) {
+    stats.innerHTML = "";
+    cont.innerHTML = '<p class="muted">Error: ' + escaparHTML(mensajeError(err)) + "</p>";
   }
 }
 
