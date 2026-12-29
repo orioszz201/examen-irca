@@ -1762,6 +1762,84 @@ function actualizarMensajePdfPractica() {
   btn.disabled = !(def && def.pdf);
 }
 
+let _pdfLibPromise = null;
+function cargarPdfLib() {
+  if (window.PDFLib) return Promise.resolve();
+  if (_pdfLibPromise) return _pdfLibPromise;
+  _pdfLibPromise = new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = "pdf-lib.min.js";
+    el.onload = () => (window.PDFLib ? resolve() : reject(new Error("No cargó la librería de PDF.")));
+    el.onerror = () => { _pdfLibPromise = null; reject(new Error("No se encontró la librería de PDF en la app.")); };
+    document.head.appendChild(el);
+  });
+  return _pdfLibPromise;
+}
+
+function partirLineas(texto, fuente, tam, ancho) {
+  const palabras = String(texto).split(/\s+/).filter(Boolean);
+  const lineas = [];
+  let actual = "";
+  for (const w of palabras) {
+    const prueba = actual ? actual + " " + w : w;
+    if (fuente.widthOfTextAtSize(prueba, tam) <= ancho) actual = prueba;
+    else { if (actual) lineas.push(actual); actual = w; }
+  }
+  if (actual) lineas.push(actual);
+  return lineas;
+}
+
+function nombreArchivoPedido(id, grupo, copias) {
+  const limpio = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const partes = ["Practica", id];
+  const g = limpio(grupo && grupo.nombre);
+  if (g) partes.push(g);
+  partes.push(copias + "copias");
+  return partes.join("_") + ".pdf";
+}
+
+// Arma el PDF: hoja de pedido (página 1) + la práctica sin cambios.
+async function armarPdfPedido(bytesPractica, datos) {
+  await cargarPdfLib();
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const base = await PDFDocument.load(bytesPractica);
+  const out = await PDFDocument.create();
+  const tamano = base.getPage(0).getSize();
+  const W = tamano.width, H = tamano.height;
+  const portada = out.addPage([W, H]);
+  const normal = await out.embedFont(StandardFonts.Helvetica);
+  const negrita = await out.embedFont(StandardFonts.HelveticaBold);
+  const margen = 48;
+  const ancho = W - margen * 2;
+  const tinta = rgb(0.1, 0.1, 0.1);
+  let y = H - margen;
+
+  portada.drawRectangle({ x: margen, y: y - 78, width: ancho, height: 78, color: rgb(0.93, 0.93, 0.93), borderColor: tinta, borderWidth: 2 });
+  portada.drawText("HOJA DE PEDIDO DE IMPRESIÓN", { x: margen + 14, y: y - 34, size: 22, font: negrita, color: tinta });
+  portada.drawText("Esta hoja NO se imprime: imprimir desde la página 2.", { x: margen + 14, y: y - 62, size: 13, font: negrita, color: tinta });
+  y -= 78 + 36;
+
+  const fila = (etiqueta, valor, tam) => {
+    portada.drawText(etiqueta, { x: margen, y, size: 12, font: normal, color: rgb(0.35, 0.35, 0.35) });
+    y -= tam + 6;
+    const lineas = partirLineas(valor, negrita, tam, ancho);
+    for (const l of lineas) { portada.drawText(l, { x: margen, y, size: tam, font: negrita, color: tinta }); y -= tam + 6; }
+    y -= 14;
+  };
+  fila("Diplomado", "Electricidad Residencial", 18);
+  fila("Práctica", datos.titulo, 18);
+  if (datos.grupo) fila("Grupo", datos.grupo, 18);
+  fila("Copias a imprimir", String(datos.copias), 40);
+  const paginas = base.getPageCount();
+  fila("Hojas por copia", String(paginas) + (paginas === 1 ? " página" : " páginas"), 18);
+  if (datos.nota) fila("Nota", datos.nota, 16);
+  portada.drawText("Generado el " + datos.fecha + " desde RZ Pro Examen", { x: margen, y: margen - 8, size: 10, font: normal, color: rgb(0.45, 0.45, 0.45) });
+
+  const copiadas = await out.copyPages(base, base.getPageIndices());
+  copiadas.forEach(pg => out.addPage(pg));
+  return await out.save();
+}
+
 async function compartirPdfPractica() {
   const id = document.getElementById("sel-practica").value;
   const def = PRACTICAS_ELECTRICIDAD[id];
@@ -1775,8 +1853,14 @@ async function compartirPdfPractica() {
   try {
     const res = await fetch(def.pdf);
     if (!res.ok) throw new Error("No se encontró el PDF de la práctica en la app.");
-    const blob = await res.blob();
-    const nombre = def.pdf.split("/").pop();
+    const codigo = document.getElementById("sel-grupo-practica").value;
+    const grupo = gruposInfo.find(g => g.codigo === codigo);
+    const nota = document.getElementById("inp-nota-pdf-practica").value.trim();
+    const hoy = new Date();
+    const fecha = String(hoy.getDate()).padStart(2, "0") + "/" + String(hoy.getMonth() + 1).padStart(2, "0") + "/" + hoy.getFullYear();
+    const bytes = await armarPdfPedido(await res.arrayBuffer(), { titulo: def.titulo, grupo: grupo ? grupo.nombre : "", copias, nota, fecha });
+    const nombre = nombreArchivoPedido(id, grupo, copias);
+    const blob = new Blob([bytes], { type: "application/pdf" });
     const texto = construirMensajePdfPractica();
     const titulo = "Imprimir práctica " + id;
 
@@ -1801,10 +1885,10 @@ async function compartirPdfPractica() {
       return;
     }
 
-    // Navegador de computadora: abre el PDF y copia el mensaje
+    // Navegador de computadora: abre el PDF armado y copia el mensaje
     if (navigator.clipboard) { try { await navigator.clipboard.writeText(texto); } catch (e) { /* sin permiso */ } }
-    window.open(def.pdf, "_blank");
-    alert("Se abrió el PDF. El mensaje para quien imprime quedó copiado en el portapapeles.");
+    window.open(URL.createObjectURL(blob), "_blank");
+    alert("Se abrió el PDF con la hoja de pedido. El mensaje quedó copiado en el portapapeles.");
   } catch (err) {
     if (err?.name !== "AbortError") alert("No se pudo compartir el PDF: " + (err.message || err));
   } finally {

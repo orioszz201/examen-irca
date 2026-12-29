@@ -1,6 +1,13 @@
 # RZ Pro Examen — Estado al 2026-12-28
 
-## Release v3.8 — Compartir PDF de la práctica para imprimir (EN PREPARACIÓN, sin publicar)
+## Release v3.9 — Hoja de pedido dentro del PDF (EN PREPARACIÓN, sin publicar)
+- Motivo: al compartir un archivo, WhatsApp y otras apps descartan el texto del mensaje y llega solo el PDF.
+- Ahora **📄 Compartir PDF para imprimir** arma un solo PDF: **página 1 = hoja de pedido** (práctica, grupo, copias en grande, hojas por copia, nota, fecha; dice "Esta hoja NO se imprime: imprimir desde la página 2") + la práctica sin cambios. El nombre del archivo lleva los datos: `Practica_M09_<Grupo>_<N>copias.pdf`. El texto del mensaje se sigue mandando por si la app lo respeta.
+- Usa `pdf-lib` (v1.17.1) empacado en `pdf-lib.min.js` (raíz y `www/`), se carga solo al compartir; funciona sin internet.
+- QA: navegador a 360 px con la práctica M09 real (3 páginas = portada + 2, páginas originales intactas, tildes y Ñ bien, sin errores JS ni desborde). Sin teléfono real.
+- Publicar: `cp index.html www/index.html`, `cp pdf-lib.min.js www/`, `cp -r practicas www/`, `npx cap sync android`, `./gradlew assembleDebug` (`versionCode 10`, `versionName 3.9`), commit/push, release v3.9.
+
+## Release v3.8 — Compartir PDF de la práctica para imprimir (commit 04e1d6d, ya en origin)
 - En ✏️ Prácticas: campo **Copias**, nota opcional y botón **📄 Compartir PDF para imprimir**. Abre la hoja de compartir de Android con el PDF del alumno (sin respuestas) y un mensaje para quien imprime (práctica, grupo si está elegido, copias, nota). En computadora abre el PDF y copia el mensaje.
 - El PDF va empacado en la app: `practicas/Practica_M09_Alumno.pdf` (repo y `www/practicas/`). La hoja del instructor y la clave **no** van al repo (público): quedan en `practicas_electricidad/` (ignorada por git).
 - Para otra práctica: sumar su `pdf` en `PRACTICAS_ELECTRICIDAD` y copiar el PDF a `practicas/` y `www/practicas/`.
