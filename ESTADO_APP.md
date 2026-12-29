@@ -1,6 +1,14 @@
 # RZ Pro Examen — Estado al 2026-12-28
 
-## Release v3.7 — Prácticas de Electricidad con clave (EN PREPARACIÓN, aún sin publicar)
+## Release v3.8 — Compartir PDF de la práctica para imprimir (EN PREPARACIÓN, sin publicar)
+- En ✏️ Prácticas: campo **Copias**, nota opcional y botón **📄 Compartir PDF para imprimir**. Abre la hoja de compartir de Android con el PDF del alumno (sin respuestas) y un mensaje para quien imprime (práctica, grupo si está elegido, copias, nota). En computadora abre el PDF y copia el mensaje.
+- El PDF va empacado en la app: `practicas/Practica_M09_Alumno.pdf` (repo y `www/practicas/`). La hoja del instructor y la clave **no** van al repo (público): quedan en `practicas_electricidad/` (ignorada por git).
+- Para otra práctica: sumar su `pdf` en `PRACTICAS_ELECTRICIDAD` y copiar el PDF a `practicas/` y `www/practicas/`.
+- QA: navegador (mensaje, copias inválidas, fallback web) y simulación del APK (Capacitor Filesystem/Share: se escribe el PDF en CACHE con cabecera %PDF y se comparte). Sin teléfono real conectado.
+- Publicar: `cp index.html www/index.html`, `cp -r practicas www/`, `npx cap sync android`, `./gradlew assembleDebug` (`versionCode 9`, `versionName 3.8`), commit/push, release v3.8.
+
+## Release v3.7 (2026-12-28) — Prácticas de Electricidad con clave
+- Publicada: commit `541c5e6`, release v3.7 con `RZ-TecnoFrio-v3.7-debug.apk`. SQL de estructura y clave M09 ya cargados en Supabase (practicas_claves: M09 = 10 filas).
 - Nueva sección **✏️ Prácticas** en el panel: elige grupo + práctica, comparte el enlace y ve las notas (nombre, nota, % y preguntas falladas).
 - Enlace del alumno: `?g=<codigo>&p=<practica>&l=<token>`. El alumno pone su nombre y marca a/b/c por pregunta (sin enunciados: la práctica va impresa). Se califica en el servidor, ve nota + preguntas falladas (sin la correcta). **Un solo intento** por nombre, práctica y grupo; el dispositivo recuerda su nota.
 - Compartir otra vez el enlace de la misma práctica y grupo devuelve el **mismo** enlace vigente (no anula el anterior, a diferencia de los exámenes).
@@ -8,7 +16,7 @@
 - Primera práctica: **M09** (Ley de Ohm, potencia, serie/paralelo/mixto), 10 preguntas a/b/c. Fuente única: `practicas_electricidad/build_m09.py` (genera PDF alumno, hoja del instructor y SQL de clave). Para otra práctica: duplicar el script, sumarla a `PRACTICAS_ELECTRICIDAD` en `index.html` y cargar su clave.
 - SQL nuevo (solo crea objetos nuevos; no toca los exámenes): `sql_electricidad_practicas.sql` y luego `sql_clave_M09.sql` (clave validada por Oscar antes de pegarla).
 - QA: SQL probado en Postgres 16 local (califica, duplicados, enlaces inválidos, clave oculta); frontend probado en navegador a 360 px con Supabase simulado.
-- Pendiente: pegar SQL en Supabase, construir APK v3.7 (`versionCode 8`), probar en teléfono, publicar release.
+- Pendiente: probar en teléfono con un nombre ficticio (esperado b c a b a c b a c b = 10/10) y borrar la fila de prueba en `resultados_practicas`.
 
 ## Release v3.6 (2026-12-02) — Compartir práctica de Electricidad
 - Nueva sección **⚡ Electricidad** en el panel: tema de la calendarización seleccionable y editable para cada envío.

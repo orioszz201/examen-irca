@@ -36,7 +36,7 @@
   .card h2 { color: var(--primary); font-size: 1.05rem; margin-bottom: 14px; }
   .field { margin-bottom: 14px; }
   .field label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 5px; }
-  input[type=text], input[type=date], input[type=month], select, textarea {
+  input[type=text], input[type=number], input[type=date], input[type=month], select, textarea {
     width: 100%; padding: 10px 12px; border: 1px solid #c7d6de; border-radius: 8px;
     font-size: .95rem; font-family: inherit; background: #fff;
   }
@@ -340,6 +340,18 @@
           </div>
           <div id="vista-enlace-practica" class="linkbox">Elegí el grupo y la práctica. Mientras el enlace esté vigente, compartirlo de nuevo envía el mismo.</div>
           <button id="btn-compartir-practica" class="btn block" onclick="compartirPractica()" disabled>📤 Compartir enlace de práctica</button>
+          <h2 style="margin-top:22px">🖨️ PDF para imprimir</h2>
+          <p class="muted">Envía el PDF de la práctica (sin respuestas) a quien lo imprime. Elige la práctica arriba.</p>
+          <div class="field">
+            <label for="inp-copias-practica">Copias a imprimir</label>
+            <input type="number" id="inp-copias-practica" min="1" max="500" value="25" inputmode="numeric" oninput="actualizarMensajePdfPractica()">
+          </div>
+          <div class="field">
+            <label for="inp-nota-pdf-practica">Nota para quien imprime (opcional)</label>
+            <input type="text" id="inp-nota-pdf-practica" placeholder="Ej. a doble cara, para el jueves" oninput="actualizarMensajePdfPractica()">
+          </div>
+          <div id="preview-mensaje-pdf-practica" class="mensaje-preview">Elegí una práctica.</div>
+          <button id="btn-pdf-practica" class="btn block" onclick="compartirPdfPractica()" disabled>📄 Compartir PDF para imprimir</button>
           <h2 style="margin-top:22px">📊 Resultados de la práctica</h2>
           <div id="stats-practicas" class="stats"></div>
           <div id="tabla-practicas"><p class="muted">Elegí una práctica para ver las notas.</p></div>
@@ -1528,7 +1540,10 @@ async function vaciarResultados() {
 // ===================== PRÁCTICAS DE ELECTRICIDAD (con clave a/b/c) =====================
 // Para agregar otra práctica: sumarla aquí y cargar su clave en Supabase (practicas_claves).
 const PRACTICAS_ELECTRICIDAD = {
-  M09: { titulo: "M09 · Ley de Ohm, Ley de potencia, Circuitos serie, paralelo y mixto" }
+  M09: {
+    titulo: "M09 · Ley de Ohm, Ley de potencia, Circuitos serie, paralelo y mixto",
+    pdf: "practicas/Practica_M09_Alumno.pdf"
+  }
 };
 let practicaActual = null;
 
@@ -1719,6 +1734,83 @@ function actualizarBotonPractica() {
   const g = document.getElementById("sel-grupo-practica").value;
   const p = document.getElementById("sel-practica").value;
   document.getElementById("btn-compartir-practica").disabled = !(g && PRACTICAS_ELECTRICIDAD[p]);
+  actualizarMensajePdfPractica();
+}
+
+function construirMensajePdfPractica() {
+  const id = document.getElementById("sel-practica").value;
+  const def = PRACTICAS_ELECTRICIDAD[id];
+  if (!def || !def.pdf) return "";
+  const copias = parseInt(document.getElementById("inp-copias-practica").value, 10);
+  const nota = document.getElementById("inp-nota-pdf-practica").value.trim();
+  const codigo = document.getElementById("sel-grupo-practica").value;
+  const grupo = gruposInfo.find(g => g.codigo === codigo);
+  const lineas = ["🖨️ Impresión · Diplomado en Electricidad Residencial", "Práctica: " + def.titulo];
+  if (grupo) lineas.push("Grupo: " + grupo.nombre);
+  lineas.push("Copias a imprimir: " + (copias >= 1 ? copias : "—"));
+  if (nota) lineas.push(nota);
+  return lineas.join("\n");
+}
+
+function actualizarMensajePdfPractica() {
+  const prev = document.getElementById("preview-mensaje-pdf-practica");
+  const btn = document.getElementById("btn-pdf-practica");
+  if (!prev || !btn) return;
+  const id = document.getElementById("sel-practica").value;
+  const def = PRACTICAS_ELECTRICIDAD[id];
+  prev.textContent = construirMensajePdfPractica() || "Elegí una práctica.";
+  btn.disabled = !(def && def.pdf);
+}
+
+async function compartirPdfPractica() {
+  const id = document.getElementById("sel-practica").value;
+  const def = PRACTICAS_ELECTRICIDAD[id];
+  if (!def || !def.pdf) { alert("Elegí una práctica."); return; }
+  const copias = parseInt(document.getElementById("inp-copias-practica").value, 10);
+  if (!(copias >= 1 && copias <= 500)) { alert("Escribe cuántas copias (de 1 a 500)."); return; }
+
+  const boton = document.getElementById("btn-pdf-practica");
+  boton.disabled = true;
+  boton.textContent = "Preparando PDF…";
+  try {
+    const res = await fetch(def.pdf);
+    if (!res.ok) throw new Error("No se encontró el PDF de la práctica en la app.");
+    const blob = await res.blob();
+    const nombre = def.pdf.split("/").pop();
+    const texto = construirMensajePdfPractica();
+    const titulo = "Imprimir práctica " + id;
+
+    const capacitor = window.Capacitor;
+    const nativo = capacitor && typeof capacitor.isNativePlatform === "function" && capacitor.isNativePlatform();
+    const sharePlugin = capacitor?.Plugins?.Share;
+    if (nativo && sharePlugin) {
+      const filesystem = capacitor.Plugins?.Filesystem;
+      if (!filesystem) throw new Error("Falta sincronizar el plugin de archivos de la app.");
+      const guardado = await filesystem.writeFile({
+        path: nombre,
+        data: await archivoABase64(new File([blob], nombre, { type: "application/pdf" })),
+        directory: "CACHE"
+      });
+      await sharePlugin.share({ title: titulo, text: texto, files: [guardado.uri], dialogTitle: "Enviar PDF para imprimir" });
+      return;
+    }
+
+    const archivo = new File([blob], nombre, { type: "application/pdf" });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      await navigator.share({ title: titulo, text: texto, files: [archivo] });
+      return;
+    }
+
+    // Navegador de computadora: abre el PDF y copia el mensaje
+    if (navigator.clipboard) { try { await navigator.clipboard.writeText(texto); } catch (e) { /* sin permiso */ } }
+    window.open(def.pdf, "_blank");
+    alert("Se abrió el PDF. El mensaje para quien imprime quedó copiado en el portapapeles.");
+  } catch (err) {
+    if (err?.name !== "AbortError") alert("No se pudo compartir el PDF: " + (err.message || err));
+  } finally {
+    boton.textContent = "📄 Compartir PDF para imprimir";
+    actualizarMensajePdfPractica();
+  }
 }
 
 async function compartirPractica() {
