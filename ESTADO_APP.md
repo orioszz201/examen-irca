@@ -1,6 +1,8 @@
 # RZ Pro Examen — Estado al 2026-12-28
 
-## Release v3.9 — Hoja de pedido dentro del PDF (EN PREPARACIÓN, sin publicar)
+## Release v3.9 (2026-12-28) — Hoja de pedido, candado, M10 (PUBLICADA)
+- Publicada: commits `bf06be4`, `d3c5bd0`, `fddf928`; release [v3.9](https://github.com/orioszz201/examen-irca/releases/tag/v3.9) con `RZ-TecnoFrio-v3.9-debug.apk` (tag movido a `fddf928`). **Pendiente en Supabase: pegar `sql_clave_M10.sql`** y probar M10 en teléfono con nombre ficticio (clave `c a b c a b c a b c` = 10/10).
+- Siguiente paso al retomar: cargar clave M10 en Supabase, probar en teléfono, borrar fila de prueba; luego próxima práctica M11.
 - Motivo: al compartir un archivo, WhatsApp y otras apps descartan el texto del mensaje y llega solo el PDF.
 - Ahora **📄 Compartir PDF para imprimir** arma un solo PDF: **página 1 = hoja de pedido** (práctica, grupo, copias en grande, hojas por copia, nota, fecha; dice "Esta hoja NO se imprime: imprimir desde la página 2") + la práctica sin cambios. El nombre del archivo lleva los datos: `Practica_M09_<Grupo>_<N>copias.pdf`. El texto del mensaje se sigue mandando por si la app lo respeta.
 - Usa `pdf-lib` (v1.17.1) empacado en `pdf-lib.min.js` (raíz y `www/`), se carga solo al compartir; funciona sin internet.
