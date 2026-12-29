@@ -5,6 +5,9 @@
 - Ahora **📄 Compartir PDF para imprimir** arma un solo PDF: **página 1 = hoja de pedido** (práctica, grupo, copias en grande, hojas por copia, nota, fecha; dice "Esta hoja NO se imprime: imprimir desde la página 2") + la práctica sin cambios. El nombre del archivo lleva los datos: `Practica_M09_<Grupo>_<N>copias.pdf`. El texto del mensaje se sigue mandando por si la app lo respeta.
 - Usa `pdf-lib` (v1.17.1) empacado en `pdf-lib.min.js` (raíz y `www/`), se carga solo al compartir; funciona sin internet.
 - QA: navegador a 360 px con la práctica M09 real (3 páginas = portada + 2, páginas originales intactas, tildes y Ñ bien, sin errores JS ni desborde). Sin teléfono real.
+- **Candado por dispositivo (práctica):** al enviar con éxito, el celular marca el enlace como usado (`rz_done_link_<token>`). Si vuelve a abrir el mismo enlace ve "Este dispositivo ya abrió este enlace" (sin formulario ni nota). Un enlace nuevo en el mismo celular funciona. Ya no se vuelve a mostrar la nota guardada (`rz_prac_`, de v3.7/v3.8, se lee solo como "ya usado"). El bloqueo es al enviar, no al abrir, para no quemar el intento si se cierra la app sin enviar.
+- **Confirmación al enviar:** "¿Estás seguro de enviar tus respuestas? Solo tienes un intento y no podrás volver a abrir este enlace." (si faltan, lista las que faltan).
+- QA candado: cancelar no envía; aceptar envía una vez y muestra la nota; recargar bloquea; otro token abre normal; sin errores JS.
 - Publicar: `cp index.html www/index.html`, `cp pdf-lib.min.js www/`, `cp -r practicas www/`, `npx cap sync android`, `./gradlew assembleDebug` (`versionCode 10`, `versionName 3.9`), commit/push, release v3.9.
 
 ## Release v3.8 — Compartir PDF de la práctica para imprimir (commit 04e1d6d, ya en origin)

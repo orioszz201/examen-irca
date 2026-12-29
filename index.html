@@ -1585,6 +1585,15 @@ async function resolverLinkPractica(codigo, id, token) {
   };
   document.getElementById("hdr-sub").textContent = "Práctica · Diplomado en Electricidad Residencial — IRCA";
 
+  // Candado por dispositivo: si este celular ya envió la práctica con este enlace, no se vuelve a abrir
+  let yaUsado = false;
+  try { yaUsado = !!(localStorage.getItem("rz_done_link_" + token) || localStorage.getItem("rz_prac_" + token)); } catch (e) { /* sin almacenamiento */ }
+  if (yaUsado) {
+    bloquear("Este dispositivo ya abrió este enlace. Cada enlace se usa una sola vez por dispositivo.");
+    document.getElementById("titulo-inicio").textContent = "Enlace ya usado";
+    return;
+  }
+
   const def = PRACTICAS_ELECTRICIDAD[id];
   if (!def || !codigo || !token) {
     bloquear("Este enlace no está completo. Pídele a tu instructor el enlace de la práctica.");
@@ -1605,12 +1614,6 @@ async function resolverLinkPractica(codigo, id, token) {
   }
 
   practicaActual = { id: id, titulo: def.titulo, grupo: info.nombre_grupo, codigo: codigo, token: token, total: info.total, nombre: "" };
-
-  // Si este dispositivo ya envió la práctica, se vuelve a mostrar su nota
-  try {
-    const guardado = JSON.parse(localStorage.getItem("rz_prac_" + token) || "null");
-    if (guardado && guardado.total) { mostrarResultadoPractica(guardado); return; }
-  } catch (e) { /* sin resultado guardado */ }
 
   linkAlumnoValido = true;
   document.getElementById("campos-seleccion").classList.add("hidden");
@@ -1673,8 +1676,9 @@ async function enviarPractica() {
     const fila = document.getElementById("pq-" + i);
     if (!sel) { faltan.push(i); fila.classList.add("falta"); } else { fila.classList.remove("falta"); }
   }
-  let msg = "Solo tienes un intento. ¿Enviar tus respuestas?";
-  if (faltan.length) msg = "Te falta contestar: " + faltan.join(", ") + ".\n\nLas preguntas sin respuesta cuentan como falladas. ¿Enviar de todos modos? (Solo hay un intento)";
+  const aviso = "Solo tienes un intento y no podrás volver a abrir este enlace.";
+  let msg = "¿Estás seguro de enviar tus respuestas?\n\n" + aviso;
+  if (faltan.length) msg = "Te falta contestar: " + faltan.join(", ") + ". Las preguntas sin respuesta cuentan como falladas.\n\n¿Estás seguro de enviar así?\n\n" + aviso;
   if (!confirm(msg)) return;
 
   const btn = document.getElementById("btn-enviar-practica");
@@ -1688,7 +1692,7 @@ async function enviarPractica() {
     const r = data && data[0];
     if (!r) throw new Error("Respuesta vacía del servidor.");
     const guardado = { nota: r.nota, total: r.total, pct: r.pct, falladas: r.falladas || [] };
-    try { localStorage.setItem("rz_prac_" + practicaActual.token, JSON.stringify(guardado)); } catch (e) { /* sin almacenamiento */ }
+    try { localStorage.setItem("rz_done_link_" + practicaActual.token, "1"); } catch (e) { /* sin almacenamiento */ }
     mostrarResultadoPractica(guardado);
   } catch (err) {
     btn.disabled = false;
